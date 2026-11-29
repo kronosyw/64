@@ -20,6 +20,7 @@ import {
   AdsBranch,
   AdsPlatform,
   AdsStore,
+  compareAdsStores,
   dateKey,
   daysInMonth,
   formatNum,
@@ -125,13 +126,7 @@ export default function AdsReviewsPage() {
         if (typeFilter !== "all" && s.storeType !== typeFilter) return false;
         return true;
       })
-      .sort((a, b) => {
-        if (a.storeType !== b.storeType) return a.storeType === "OWN" ? -1 : 1;
-        const oa = a.sortOrder ?? 0;
-        const ob = b.sortOrder ?? 0;
-        if (oa !== ob) return oa - ob;
-        return a.name.localeCompare(b.name, "ko");
-      });
+      .sort(compareAdsStores);
   }, [stores, platformFilter, typeFilter]);
 
   const byPlatform = useMemo(() => {
@@ -281,13 +276,7 @@ export default function AdsReviewsPage() {
       groups.set(s.platformId, list);
     }
     for (const [pid, list] of groups) {
-      list.sort((a, b) => {
-        if (a.storeType !== b.storeType) return a.storeType === "OWN" ? -1 : 1;
-        const oa = a.sortOrder ?? 0;
-        const ob = b.sortOrder ?? 0;
-        if (oa !== ob) return oa - ob;
-        return a.name.localeCompare(b.name, "ko");
-      });
+      list.sort(compareAdsStores);
       groups.set(pid, list);
     }
     return groups;

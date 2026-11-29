@@ -155,8 +155,8 @@ export async function mergeDuplicateOwnStores(branchId: number) {
   }
 }
 
+/** 플랫폼·지점 내 표시·순서 변경은 sortOrder만 사용 (자사/경쟁 구분은 배지만). */
 export const adStoreListOrder = [
-  { storeType: "asc" as const },
   { sortOrder: "asc" as const },
   { name: "asc" as const },
 ];

@@ -9,6 +9,16 @@ export type AdsStore = {
   platform?: AdsPlatform;
 };
 
+export function compareAdsStores(
+  a: Pick<AdsStore, "sortOrder" | "name">,
+  b: Pick<AdsStore, "sortOrder" | "name">,
+) {
+  const oa = a.sortOrder ?? 0;
+  const ob = b.sortOrder ?? 0;
+  if (oa !== ob) return oa - ob;
+  return a.name.localeCompare(b.name, "ko");
+}
+
 export function daysInMonth(year: number, month: number) {
   return new Date(year, month, 0).getDate();
 }
