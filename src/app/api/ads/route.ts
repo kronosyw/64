@@ -11,7 +11,7 @@ import {
 import { calcAdMetrics, summarizeCosts } from "@/lib/ads";
 import {
   adStoreListOrder,
-  mergeDuplicateOwnStoresIfNeeded,
+  alignBranchAdStores,
   prevReviewCountByStore,
   reorderAdStoreInPlatform,
 } from "@/lib/ad-stores";
@@ -89,8 +89,8 @@ export async function GET(req: NextRequest) {
     }
 
     if (type === "reviews") {
-      const [, stores, reviews, prevByStore] = await Promise.all([
-        mergeDuplicateOwnStoresIfNeeded(branchId),
+      await alignBranchAdStores(branchId);
+      const [stores, reviews, prevByStore] = await Promise.all([
         prisma.adStore.findMany({
           where: { branchId, isActive: true },
           include: { platform: true },
@@ -391,7 +391,7 @@ export async function POST(req: NextRequest) {
         return jsonOk({ store });
       }
       const maxSort = await prisma.adStore.aggregate({
-        where: { branchId, platformId: payload.platformId },
+        where: { branchId, platformId: payload.platformId, isActive: true },
         _max: { sortOrder: true },
       });
       const store = await prisma.adStore.create({

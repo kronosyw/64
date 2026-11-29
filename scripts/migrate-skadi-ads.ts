@@ -98,6 +98,15 @@ function ownBranchCode(storeName: string): "SP01" | "YT01" | null {
   return null;
 }
 
+function competitorBranchCodes(storeName: string): Array<"SP01" | "YT01"> {
+  const name = canonicalStoreName(storeName);
+  const songpa = name.includes("송파");
+  const bundang = /야탑|분당|수내|정자/.test(name);
+  if (bundang && !songpa) return ["YT01"];
+  if (songpa && !bundang) return ["SP01"];
+  return ["SP01", "YT01"];
+}
+
 function parseArgs() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
@@ -202,7 +211,7 @@ async function main() {
     );
     const targetBranchCodes = isOwn
       ? ([ownBranchCode(storeName)].filter(Boolean) as Array<"SP01" | "YT01">)
-      : (["SP01", "YT01"] as const);
+      : competitorBranchCodes(storeName);
 
     if (isOwn && targetBranchCodes.length === 0) {
       console.warn(`skip own store ${storeName}: cannot map branch`);

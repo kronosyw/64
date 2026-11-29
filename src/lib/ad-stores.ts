@@ -51,6 +51,16 @@ export async function prevReviewCountByStore(branchId: number, before: Date) {
   return out;
 }
 
+/** 경쟁 점포명 기준으로 어느 지점(SP01/YT01)에 둘지 추정 (마이그레이션·정리용). */
+export function competitorTargetBranchCodes(storeName: string): Array<"SP01" | "YT01"> {
+  const name = String(storeName || "").trim();
+  const songpa = /송파/.test(name);
+  const bundang = /야탑|분당|수내|정자/.test(name);
+  if (bundang && !songpa) return ["YT01"];
+  if (songpa && !bundang) return ["SP01"];
+  return ["SP01", "YT01"];
+}
+
 function duplicateOwnGroups(ownStores: Pick<AdStore, "id" | "platformId" | "name">[]) {
   const byKey = new Map<string, number[]>();
   for (const s of ownStores) {
@@ -63,6 +73,106 @@ function duplicateOwnGroups(ownStores: Pick<AdStore, "id" | "platformId" | "name
 }
 
 /** Run heavy merge only when duplicate OWN rows exist for the same platform+canonical name. */
+function duplicateCompetitorGroups(stores: Pick<AdStore, "id" | "platformId" | "name">[]) {
+  const byKey = new Map<string, number[]>();
+  for (const s of stores) {
+    const key = `${s.platformId}:${String(s.name).trim()}`;
+    const ids = byKey.get(key) || [];
+    ids.push(s.id);
+    byKey.set(key, ids);
+  }
+  return [...byKey.values()].filter((ids) => ids.length > 1);
+}
+
+export async function mergeDuplicateCompetitorStoresIfNeeded(branchId: number) {
+  const competitors = await prisma.adStore.findMany({
+    where: { branchId, storeType: "COMPETITOR" as StoreType, isActive: true },
+    select: { id: true, platformId: true, name: true },
+  });
+  if (!duplicateCompetitorGroups(competitors).length) return;
+  await mergeDuplicateCompetitorStores(branchId);
+}
+
+/** Same branch+platform+name 경쟁 점포 중복 행 병합. */
+export async function mergeDuplicateCompetitorStores(branchId: number) {
+  const competitors = await prisma.adStore.findMany({
+    where: { branchId, storeType: "COMPETITOR" as StoreType, isActive: true },
+  });
+  const byKey = new Map<string, AdStore[]>();
+  for (const s of competitors) {
+    const key = `${s.platformId}:${String(s.name).trim()}`;
+    const list = byKey.get(key) || [];
+    list.push(s);
+    byKey.set(key, list);
+  }
+
+  for (const dupes of byKey.values()) {
+    if (dupes.length < 2) continue;
+    dupes.sort((a, b) => a.id - b.id);
+    const keep = dupes[0]!;
+
+    for (const loser of dupes.slice(1)) {
+      const reviews = await prisma.adReview.findMany({ where: { storeId: loser.id } });
+      for (const r of reviews) {
+        const existing = await prisma.adReview.findUnique({
+          where: { storeId_reviewDate: { storeId: keep.id, reviewDate: r.reviewDate } },
+        });
+        await prisma.adReview.upsert({
+          where: {
+            storeId_reviewDate: { storeId: keep.id, reviewDate: r.reviewDate },
+          },
+          create: {
+            storeId: keep.id,
+            reviewDate: r.reviewDate,
+            reviewCount: r.reviewCount,
+            ratingAvg: r.ratingAvg,
+            notes: r.notes,
+          },
+          update: {
+            reviewCount: Math.max(existing?.reviewCount ?? 0, r.reviewCount),
+            ratingAvg: r.ratingAvg ?? existing?.ratingAvg,
+            notes: r.notes ?? existing?.notes,
+          },
+        });
+      }
+
+      const costs = await prisma.adCost.findMany({ where: { storeId: loser.id } });
+      for (const c of costs) {
+        const clash = await prisma.adCost.findUnique({
+          where: { storeId_costDate: { storeId: keep.id, costDate: c.costDate } },
+        });
+        if (clash) {
+          await prisma.adCost.delete({ where: { id: c.id } });
+        } else {
+          await prisma.adCost.update({ where: { id: c.id }, data: { storeId: keep.id } });
+        }
+      }
+
+      await prisma.adStore.delete({ where: { id: loser.id } });
+    }
+  }
+}
+
+/** 다른 지점 전용 경쟁 점포(예: 송파점명이 분당 지점에 붙은 경우) 비활성화. */
+export async function deactivateMisplacedCompetitorStores(
+  branchId: number,
+  branchCode: "SP01" | "YT01",
+) {
+  const competitors = await prisma.adStore.findMany({
+    where: { branchId, storeType: "COMPETITOR" as StoreType, isActive: true },
+    select: { id: true, name: true },
+  });
+  const toDisable = competitors.filter((s) => {
+    const codes = competitorTargetBranchCodes(s.name);
+    return !codes.includes(branchCode);
+  });
+  if (!toDisable.length) return;
+  await prisma.adStore.updateMany({
+    where: { id: { in: toDisable.map((s) => s.id) } },
+    data: { isActive: false },
+  });
+}
+
 export async function mergeDuplicateOwnStoresIfNeeded(branchId: number) {
   const ownStores = await prisma.adStore.findMany({
     where: { branchId, storeType: "OWN" as StoreType, isActive: true },
@@ -168,18 +278,60 @@ function needsSortOrderNormalization(peers: Pick<AdStore, "sortOrder">[]) {
   return new Set(orders).size !== orders.length;
 }
 
-/** Ensures distinct sortOrder within a platform group (legacy rows often all 0). */
-export async function normalizeStoreSortOrders(branchId: number, platformId: number) {
+function needsPlatformReindex(peers: Pick<AdStore, "sortOrder">[]) {
+  if (peers.length < 2) return false;
+  if (needsSortOrderNormalization(peers)) return true;
+  const hasZero = peers.some((p) => p.sortOrder === 0);
+  const hasPositive = peers.some((p) => p.sortOrder > 0);
+  return hasZero && hasPositive;
+}
+
+/** 플랫폼 내 점포 sortOrder 를 10,20,30… 으로 다시 부여. */
+export async function reindexPlatformStoreSortOrders(branchId: number, platformId: number) {
   const peers = await prisma.adStore.findMany({
     where: { branchId, platformId, isActive: true },
     orderBy: adStoreListOrder,
   });
-  if (!needsSortOrderNormalization(peers)) return;
+  if (!peers.length) return;
   await prisma.$transaction(
     peers.map((s, i) =>
       prisma.adStore.update({ where: { id: s.id }, data: { sortOrder: (i + 1) * 10 } }),
     ),
   );
+}
+
+export async function ensureBranchStoreSortOrders(branchId: number) {
+  const rows = await prisma.adStore.findMany({
+    where: { branchId, isActive: true },
+    select: { platformId: true, sortOrder: true },
+  });
+  const byPlatform = new Map<number, number[]>();
+  for (const r of rows) {
+    const list = byPlatform.get(r.platformId) || [];
+    list.push(r.sortOrder);
+    byPlatform.set(r.platformId, list);
+  }
+  for (const [platformId, orders] of byPlatform) {
+    const peers = orders.map((sortOrder) => ({ sortOrder }));
+    if (needsPlatformReindex(peers)) {
+      await reindexPlatformStoreSortOrders(branchId, platformId);
+    }
+  }
+}
+
+/** 지점 리뷰 로드 전 점포 목록 정리 (중복·잘못된 지점·sortOrder). */
+export async function alignBranchAdStores(branchId: number) {
+  const branch = await prisma.branch.findFirst({
+    where: { id: branchId },
+    select: { code: true },
+  });
+  await mergeDuplicateCompetitorStoresIfNeeded(branchId);
+  await mergeDuplicateOwnStoresIfNeeded(branchId);
+  const code = branch?.code;
+  if (code === "SP01" || code === "YT01") {
+    await deactivateMisplacedCompetitorStores(branchId, code);
+  }
+  await ensureBranchStoreSortOrders(branchId);
 }
 
 export async function reorderAdStoreInPlatform(
@@ -188,7 +340,7 @@ export async function reorderAdStoreInPlatform(
   storeId: number,
   direction: "up" | "down",
 ) {
-  await normalizeStoreSortOrders(branchId, platformId);
+  await reindexPlatformStoreSortOrders(branchId, platformId);
 
   const peers = await prisma.adStore.findMany({
     where: { branchId, platformId, isActive: true },
