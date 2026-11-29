@@ -161,18 +161,50 @@ export const adStoreListOrder = [
   { name: "asc" as const },
 ];
 
+function needsSortOrderNormalization(peers: Pick<AdStore, "sortOrder">[]) {
+  if (peers.length < 2) return false;
+  const orders = peers.map((s) => s.sortOrder);
+  if (orders.every((o) => o === orders[0])) return true;
+  return new Set(orders).size !== orders.length;
+}
+
 /** Ensures distinct sortOrder within a platform group (legacy rows often all 0). */
 export async function normalizeStoreSortOrders(branchId: number, platformId: number) {
   const peers = await prisma.adStore.findMany({
     where: { branchId, platformId, isActive: true },
     orderBy: adStoreListOrder,
   });
-  const needsNormalize =
-    peers.length > 1 && peers.every((s) => s.sortOrder === peers[0]?.sortOrder);
-  if (!needsNormalize) return;
+  if (!needsSortOrderNormalization(peers)) return;
   await prisma.$transaction(
     peers.map((s, i) =>
       prisma.adStore.update({ where: { id: s.id }, data: { sortOrder: (i + 1) * 10 } }),
     ),
   );
+}
+
+export async function reorderAdStoreInPlatform(
+  branchId: number,
+  platformId: number,
+  storeId: number,
+  direction: "up" | "down",
+) {
+  await normalizeStoreSortOrders(branchId, platformId);
+
+  const peers = await prisma.adStore.findMany({
+    where: { branchId, platformId, isActive: true },
+    orderBy: adStoreListOrder,
+  });
+  const idx = peers.findIndex((s) => s.id === storeId);
+  if (idx < 0) return false;
+  const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+  if (swapIdx < 0 || swapIdx >= peers.length) return false;
+
+  const next = [...peers];
+  [next[idx], next[swapIdx]] = [next[swapIdx]!, next[idx]!];
+  await prisma.$transaction(
+    next.map((s, i) =>
+      prisma.adStore.update({ where: { id: s.id }, data: { sortOrder: (i + 1) * 10 } }),
+    ),
+  );
+  return true;
 }

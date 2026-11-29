@@ -1,12 +1,19 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ensureBranch, jsonError, jsonOk, parseBranchId, requireApiOps } from "@/lib/api";
+import {
+  ensureBranch,
+  jsonError,
+  jsonOk,
+  parseBranchId,
+  requireApiAdStoreManager,
+  requireApiOps,
+} from "@/lib/api";
 import { calcAdMetrics, summarizeCosts } from "@/lib/ads";
 import {
   adStoreListOrder,
   mergeDuplicateOwnStoresIfNeeded,
-  normalizeStoreSortOrders,
   prevReviewCountByStore,
+  reorderAdStoreInPlatform,
 } from "@/lib/ad-stores";
 
 function monthRange(year: number, month: number) {
@@ -354,6 +361,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "store") {
+      await requireApiAdStoreManager();
       const branchId = Number(body.branchId);
       ensureBranch(session.user.branchIds, branchId);
       const payload = {
@@ -393,6 +401,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "reorder_store") {
+      await requireApiAdStoreManager();
       const branchId = Number(body.branchId);
       const storeId = Number(body.storeId);
       const direction = body.direction === "down" ? "down" : "up";
@@ -400,32 +409,18 @@ export async function POST(req: NextRequest) {
       const current = await prisma.adStore.findUnique({ where: { id: storeId } });
       if (!current || current.branchId !== branchId) return jsonError("점포 없음", 404);
 
-      await normalizeStoreSortOrders(branchId, current.platformId);
-
-      const peers = await prisma.adStore.findMany({
-        where: { branchId, platformId: current.platformId, isActive: true },
-        orderBy: adStoreListOrder,
-      });
-      const idx = peers.findIndex((s) => s.id === storeId);
-      if (idx < 0) return jsonError("점포 없음", 404);
-      const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-      if (swapIdx < 0 || swapIdx >= peers.length) return jsonOk({ stores: peers });
-
-      const a = peers[idx];
-      const b = peers[swapIdx];
-      const aOrder = a.sortOrder;
-      const bOrder = b.sortOrder;
-      await prisma.$transaction([
-        prisma.adStore.update({ where: { id: a.id }, data: { sortOrder: bOrder } }),
-        prisma.adStore.update({ where: { id: b.id }, data: { sortOrder: aOrder } }),
-      ]);
-
+      const moved = await reorderAdStoreInPlatform(
+        branchId,
+        current.platformId,
+        storeId,
+        direction,
+      );
       const stores = await prisma.adStore.findMany({
         where: { branchId, isActive: true },
         include: { platform: true },
         orderBy: adStoreListOrder,
       });
-      return jsonOk({ stores });
+      return jsonOk({ stores, moved });
     }
 
     if (action === "cost") {
@@ -586,6 +581,7 @@ export async function DELETE(req: NextRequest) {
     if (!type || !id) return jsonError("type과 id가 필요합니다.");
 
     if (type === "store") {
+      await requireApiAdStoreManager();
       const store = await prisma.adStore.findUnique({ where: { id } });
       if (!store) return jsonError("없음", 404);
       ensureBranch(session.user.branchIds, store.branchId);

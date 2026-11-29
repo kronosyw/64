@@ -39,6 +39,12 @@ export async function requireApiOwner() {
   return session;
 }
 
+/** 리뷰·광고 점포 등록·순서·삭제 (사장·최고관리자, 배정 지점만). */
+export async function requireApiAdStoreManager() {
+  const session = await requireApiOwner();
+  return session;
+}
+
 export async function requireApiVault() {
   const session = await requireApiSession();
   if (session.user.role !== Role.SUPERADMIN && session.user.role !== Role.OWNER) {

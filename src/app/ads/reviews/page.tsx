@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useSession } from "next-auth/react";
 import { AdsChipGroup } from "@/components/ads/AdsChipGroup";
 import { AdsStatCards } from "@/components/ads/AdsStatCards";
 import { AdsSubnav } from "@/components/ads/AdsSubnav";
@@ -16,6 +17,7 @@ import {
   TextSelect,
 } from "@/components/ui";
 import { filterAdsBranches } from "@/lib/ad-stores";
+import { isOwnerLevel } from "@/lib/roles";
 import {
   AdsBranch,
   AdsPlatform,
@@ -33,6 +35,8 @@ type Review = { id: number; storeId: number; reviewDate: string; reviewCount: nu
 
 export default function AdsReviewsPage() {
   const now = new Date();
+  const { data: authSession } = useSession();
+  const canManageStores = isOwnerLevel(authSession?.user?.role ?? "");
   const [branches, setBranches] = useState<AdsBranch[]>([]);
   const [branchId, setBranchId] = useState<number | null>(null);
   const [year, setYear] = useState(now.getFullYear());
@@ -48,6 +52,7 @@ export default function AdsReviewsPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [showStoreManage, setShowStoreManage] = useState(false);
+  const [reorderBusyId, setReorderBusyId] = useState<number | null>(null);
   const [showPlatform, setShowPlatform] = useState(false);
   const [showBulk, setShowBulk] = useState(false);
   const [storeForm, setStoreForm] = useState({ name: "", platformId: "", storeType: "OWN" });
@@ -136,8 +141,17 @@ export default function AdsReviewsPage() {
       list.push(s);
       groups.set(s.platformId, list);
     }
+    for (const [pid, list] of groups) {
+      list.sort(compareAdsStores);
+      groups.set(pid, list);
+    }
     return groups;
   }, [filteredStores]);
+
+  const activeBranchName = useMemo(
+    () => branches.find((b) => b.id === branchId)?.name ?? "",
+    [branches, branchId],
+  );
 
   const summary = useMemo(() => {
     const own = stores.filter((s) => s.storeType === "OWN");
@@ -185,7 +199,7 @@ export default function AdsReviewsPage() {
 
   async function saveStore(e: FormEvent) {
     e.preventDefault();
-    if (!branchId) return;
+    if (!branchId || !canManageStores) return;
     const res = await fetch("/api/ads", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -206,7 +220,7 @@ export default function AdsReviewsPage() {
   }
 
   async function deleteStore(store: AdsStore) {
-    if (!branchId) return;
+    if (!branchId || !canManageStores) return;
     if (!window.confirm(`"${store.name}" 점포를 삭제할까요?`)) return;
     const res = await fetch(`/api/ads?type=store&id=${store.id}`, { method: "DELETE" });
     const data = await res.json();
@@ -231,18 +245,28 @@ export default function AdsReviewsPage() {
   }
 
   async function reorderStore(storeId: number, direction: "up" | "down") {
-    if (!branchId) return;
-    const res = await fetch("/api/ads", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "reorder_store", branchId, storeId, direction }),
-    });
-    const data = await res.json();
-    if (!data.success) {
-      setMessage(data.message || "순서 변경 실패");
-      return;
+    if (!branchId || !canManageStores) return;
+    setReorderBusyId(storeId);
+    try {
+      const res = await fetch("/api/ads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reorder_store", branchId, storeId, direction }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setMessage(data.message || "순서 변경 실패");
+        return;
+      }
+      if (data.stores?.length) setStores(data.stores);
+      if (data.moved === false) {
+        setMessage("더 이상 위·아래로 이동할 수 없습니다.");
+      } else {
+        setMessage("");
+      }
+    } finally {
+      setReorderBusyId(null);
     }
-    setStores(data.stores || []);
   }
 
   async function saveBulk(e: FormEvent) {
@@ -372,9 +396,13 @@ export default function AdsReviewsPage() {
             리뷰수 입력
           </Button>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="ghost" onClick={() => setShowStoreManage(true)}>
-              점포 관리
-            </Button>
+            {canManageStores ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setShowStoreManage(true)}>
+                점포 관리
+              </Button>
+            ) : (
+              <span className="self-center text-xs text-muted">점포 등록·순서 변경은 사장만 가능합니다.</span>
+            )}
             <Button type="button" size="sm" variant="ghost" onClick={() => setShowPlatform(true)}>
               플랫폼추가
             </Button>
@@ -397,9 +425,11 @@ export default function AdsReviewsPage() {
       {!loading && stores.length === 0 ? (
         <EmptyState>
           <p className="mb-3">등록된 점포가 없습니다.</p>
-          <Button type="button" onClick={() => setShowStoreManage(true)}>
-            점포 관리
-          </Button>
+          {canManageStores ? (
+            <Button type="button" onClick={() => setShowStoreManage(true)}>
+              점포 관리
+            </Button>
+          ) : null}
         </EmptyState>
       ) : null}
 
@@ -512,6 +542,10 @@ export default function AdsReviewsPage() {
             </Button>
           }
         >
+          <p className="text-sm text-muted">
+            현재 지점: <span className="font-medium text-foreground">{activeBranchName || "—"}</span>
+            <span className="ml-1">(이 지점에만 등록·정렬됩니다)</span>
+          </p>
           <div className="max-h-[min(60vh,28rem)] space-y-4 overflow-y-auto pr-1">
             {[...storesByPlatform.entries()].length === 0 ? (
               <p className="text-sm text-muted">등록된 점포가 없습니다. 아래에서 추가하세요.</p>
@@ -533,7 +567,7 @@ export default function AdsReviewsPage() {
                           <div className="flex shrink-0 flex-col gap-0.5">
                             <button
                               type="button"
-                              disabled={rowIdx === 0}
+                              disabled={rowIdx === 0 || reorderBusyId === store.id}
                               aria-label="위로"
                               onClick={() => reorderStore(store.id, "up")}
                               className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-card text-[10px] text-muted hover:bg-paper disabled:opacity-30"
@@ -542,7 +576,7 @@ export default function AdsReviewsPage() {
                             </button>
                             <button
                               type="button"
-                              disabled={rowIdx === list.length - 1}
+                              disabled={rowIdx === list.length - 1 || reorderBusyId === store.id}
                               aria-label="아래로"
                               onClick={() => reorderStore(store.id, "down")}
                               className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-card text-[10px] text-muted hover:bg-paper disabled:opacity-30"
