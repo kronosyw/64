@@ -70,30 +70,33 @@ export function StaffLoginForm() {
           <BrandMark size={56} />
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">직원 로그인</h1>
           <p className="mt-1 text-sm text-muted">지점 · 이름 · 비밀번호로 일정을 확인합니다.</p>
+          <p className="mt-1 text-xs text-muted">로그인 유지 8시간(만료 후 다시 로그인)</p>
           <div className="mt-5 h-1 w-16 rounded-full bg-gradient-to-r from-gold to-ink" aria-hidden />
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4 px-6 pb-8 pt-5">
           <Field label="지점">
             <div
-              className="grid gap-1 rounded-btn border border-line bg-paper p-1"
-              style={{ gridTemplateColumns: `repeat(${Math.max(branches.length, 1)}, minmax(0, 1fr))` }}
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
               role="group"
               aria-label="지점 선택"
             >
               {branches.map((b) => {
                 const active = String(b.id) === branchId;
+                const label = branchShortLabel(b.name);
                 return (
                   <button
                     key={b.id}
                     type="button"
                     title={b.name}
                     onClick={() => setBranchId(String(b.id))}
-                    className={`min-h-9 truncate rounded-[0.45rem] px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/80 ${
-                      active ? "bg-ink text-white shadow-sm" : "text-muted hover:bg-card hover:text-foreground"
+                    className={`min-h-12 rounded-btn border px-3 py-2.5 text-center text-sm font-semibold leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/80 ${
+                      active
+                        ? "border-ink bg-ink text-white shadow-sm"
+                        : "border-line bg-card text-foreground hover:border-ink/30 hover:bg-paper"
                     }`}
                   >
-                    {branchShortLabel(b.name)}
+                    <span className="block whitespace-normal break-keep">{label}</span>
                   </button>
                 );
               })}

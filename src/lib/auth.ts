@@ -32,6 +32,13 @@ declare module "next-auth/jwt" {
   }
 }
 
+/** Seconds until JWT/session expiry (default 8h). Set AUTH_SESSION_MAX_AGE in env. */
+function sessionMaxAgeSeconds() {
+  const raw = Number(process.env.AUTH_SESSION_MAX_AGE ?? 28_800);
+  if (!Number.isFinite(raw) || raw < 300) return 28_800;
+  return Math.floor(raw);
+}
+
 async function resolveBranchIds(employeeId: number, role: Role, branchId: number | null) {
   if (role === Role.SUPERADMIN) {
     const rows = await prisma.branch.findMany({ select: { id: true } });
@@ -107,7 +114,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
-  session: { strategy: "jwt" },
+  session: {
+    strategy: "jwt",
+    maxAge: sessionMaxAgeSeconds(),
+    /** 고정 만료(로그인 시점 + maxAge). 활동으로 연장하지 않음. */
+    updateAge: 0,
+  },
+  jwt: { maxAge: sessionMaxAgeSeconds() },
   pages: { signIn: "/login" },
   callbacks: {
     async jwt({ token, user }) {
