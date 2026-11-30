@@ -12,6 +12,7 @@ import { calcAdMetrics, summarizeCosts } from "@/lib/ads";
 import {
   adStoreListOrder,
   alignBranchAdStores,
+  applyStoreOrder,
   prevReviewCountByStore,
   reorderAdStoreInPlatform,
 } from "@/lib/ad-stores";
@@ -398,6 +399,28 @@ export async function POST(req: NextRequest) {
         data: { ...payload, sortOrder: (maxSort._max.sortOrder ?? 0) + 10 },
       });
       return jsonOk({ store }, 201);
+    }
+
+    if (action === "set_store_order") {
+      await requireApiAdStoreManager();
+      const branchId = Number(body.branchId);
+      const platformId = Number(body.platformId);
+      const orderedIds = Array.isArray(body.orderedIds)
+        ? body.orderedIds.map((n: unknown) => Number(n)).filter((n: number) => Number.isFinite(n))
+        : [];
+      ensureBranch(session.user.branchIds, branchId);
+      if (!platformId || !orderedIds.length) return jsonError("플랫폼과 점포 순서가 필요합니다.");
+      try {
+        await applyStoreOrder(branchId, platformId, orderedIds);
+      } catch (e) {
+        return jsonError(e instanceof Error ? e.message : "순서 저장 실패");
+      }
+      const stores = await prisma.adStore.findMany({
+        where: { branchId, isActive: true },
+        include: { platform: true },
+        orderBy: adStoreListOrder,
+      });
+      return jsonOk({ stores });
     }
 
     if (action === "reorder_store") {

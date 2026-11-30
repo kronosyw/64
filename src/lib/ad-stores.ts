@@ -340,8 +340,6 @@ export async function reorderAdStoreInPlatform(
   storeId: number,
   direction: "up" | "down",
 ) {
-  await reindexPlatformStoreSortOrders(branchId, platformId);
-
   const peers = await prisma.adStore.findMany({
     where: { branchId, platformId, isActive: true },
     orderBy: adStoreListOrder,
@@ -353,10 +351,40 @@ export async function reorderAdStoreInPlatform(
 
   const next = [...peers];
   [next[idx], next[swapIdx]] = [next[swapIdx]!, next[idx]!];
-  await prisma.$transaction(
-    next.map((s, i) =>
-      prisma.adStore.update({ where: { id: s.id }, data: { sortOrder: (i + 1) * 10 } }),
-    ),
+  await applyStoreOrder(
+    branchId,
+    platformId,
+    next.map((s) => s.id),
   );
   return true;
+}
+
+/** 화면에서 확정한 점포 id 순서대로 sortOrder 를 저장 (DB·UI 불일치 방지). */
+export async function applyStoreOrder(branchId: number, platformId: number, orderedIds: number[]) {
+  const peers = await prisma.adStore.findMany({
+    where: { branchId, platformId, isActive: true },
+    select: { id: true },
+  });
+  const peerSet = new Set(peers.map((p) => p.id));
+  const unique = orderedIds.filter((id, i) => orderedIds.indexOf(id) === i);
+  const valid = unique.filter((id) => peerSet.has(id));
+
+  let finalIds = valid;
+  if (valid.length !== peerSet.size) {
+    const missing = peers
+      .map((p) => p.id)
+      .filter((id) => !valid.includes(id))
+      .sort((a, b) => a - b);
+    finalIds = [...valid, ...missing];
+  }
+
+  if (finalIds.length !== peerSet.size) {
+    throw new Error("순서 목록이 현재 점포와 일치하지 않습니다.");
+  }
+
+  await prisma.$transaction(
+    finalIds.map((id, i) =>
+      prisma.adStore.update({ where: { id }, data: { sortOrder: (i + 1) * 10 } }),
+    ),
+  );
 }

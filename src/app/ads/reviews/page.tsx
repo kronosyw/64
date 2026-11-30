@@ -244,25 +244,44 @@ export default function AdsReviewsPage() {
     }
   }
 
-  async function reorderStore(storeId: number, direction: "up" | "down") {
+  async function reorderStore(storeId: number, platformId: number, direction: "up" | "down") {
     if (!branchId || !canManageStores) return;
+    const list = stores.filter((s) => s.platformId === platformId).sort(compareAdsStores);
+    const idx = list.findIndex((s) => s.id === storeId);
+    if (idx < 0) {
+      setMessage("점포를 찾을 수 없습니다. 목록을 새로고침해 주세요.");
+      return;
+    }
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= list.length) {
+      setMessage("더 이상 위·아래로 이동할 수 없습니다.");
+      return;
+    }
+    const next = [...list];
+    [next[idx], next[swapIdx]] = [next[swapIdx]!, next[idx]!];
+
     setReorderBusyId(storeId);
     try {
       const res = await fetch("/api/ads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reorder_store", branchId, storeId, direction }),
+        body: JSON.stringify({
+          action: "set_store_order",
+          branchId,
+          platformId,
+          orderedIds: next.map((s) => s.id),
+        }),
       });
       const data = await res.json();
       if (!data.success) {
         setMessage(data.message || "순서 변경 실패");
         return;
       }
-      if (data.stores?.length) setStores(data.stores);
-      if (data.moved === false) {
-        setMessage("더 이상 위·아래로 이동할 수 없습니다.");
+      setMessage("");
+      if (data.stores?.length) {
+        setStores(data.stores);
       } else {
-        setMessage("");
+        loadReviews(branchId, year, month);
       }
     } finally {
       setReorderBusyId(null);
@@ -569,7 +588,7 @@ export default function AdsReviewsPage() {
                               type="button"
                               disabled={rowIdx === 0 || reorderBusyId === store.id}
                               aria-label="위로"
-                              onClick={() => reorderStore(store.id, "up")}
+                              onClick={() => reorderStore(store.id, platformId, "up")}
                               className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-card text-[10px] text-muted hover:bg-paper disabled:opacity-30"
                             >
                               ▲
@@ -578,7 +597,7 @@ export default function AdsReviewsPage() {
                               type="button"
                               disabled={rowIdx === list.length - 1 || reorderBusyId === store.id}
                               aria-label="아래로"
-                              onClick={() => reorderStore(store.id, "down")}
+                              onClick={() => reorderStore(store.id, platformId, "down")}
                               className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-card text-[10px] text-muted hover:bg-paper disabled:opacity-30"
                             >
                               ▼
