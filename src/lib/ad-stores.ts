@@ -294,11 +294,16 @@ export async function reindexPlatformStoreSortOrders(branchId: number, platformI
     orderBy: adStoreListOrder,
   });
   if (!peers.length) return;
-  await prisma.$transaction(
-    peers.map((s, i) =>
-      prisma.adStore.update({ where: { id: s.id }, data: { sortOrder: (i + 1) * 10 } }),
-    ),
-  );
+  await prisma.$transaction(async (tx) => {
+    for (let i = 0; i < peers.length; i++) {
+      const sortOrder = (i + 1) * 10;
+      await tx.$executeRaw`
+        UPDATE ad_stores
+        SET sort_order = ${sortOrder}, updated_at = NOW()
+        WHERE id = ${peers[i]!.id} AND branch_id = ${branchId} AND platform_id = ${platformId}
+      `;
+    }
+  });
 }
 
 export async function ensureBranchStoreSortOrders(branchId: number) {
@@ -408,9 +413,15 @@ export async function applyStoreOrder(branchId: number, platformId: number, orde
     if (!seen.has(id)) merged.push(id);
   }
 
-  await prisma.$transaction(
-    merged.map((id, i) =>
-      prisma.adStore.update({ where: { id }, data: { sortOrder: (i + 1) * 10 } }),
-    ),
-  );
+  await prisma.$transaction(async (tx) => {
+    for (let i = 0; i < merged.length; i++) {
+      const id = merged[i]!;
+      const sortOrder = (i + 1) * 10;
+      await tx.$executeRaw`
+        UPDATE ad_stores
+        SET sort_order = ${sortOrder}, updated_at = NOW()
+        WHERE id = ${id} AND branch_id = ${branchId} AND platform_id = ${platformId}
+      `;
+    }
+  });
 }

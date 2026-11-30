@@ -10,13 +10,15 @@ export type AdsStore = {
 };
 
 export function compareAdsStores(
-  a: Pick<AdsStore, "sortOrder" | "name">,
-  b: Pick<AdsStore, "sortOrder" | "name">,
+  a: Pick<AdsStore, "sortOrder" | "name" | "id">,
+  b: Pick<AdsStore, "sortOrder" | "name" | "id">,
 ) {
   const oa = a.sortOrder ?? 0;
   const ob = b.sortOrder ?? 0;
   if (oa !== ob) return oa - ob;
-  return a.name.localeCompare(b.name, "ko");
+  const byName = a.name.localeCompare(b.name, "ko");
+  if (byName !== 0) return byName;
+  return a.id - b.id;
 }
 
 export function daysInMonth(year: number, month: number) {

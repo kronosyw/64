@@ -454,7 +454,10 @@ export async function POST(req: NextRequest) {
         include: { platform: true },
         orderBy: adStoreListOrder,
       });
-      return jsonOk({ stores, moved: true });
+      const platformOrder = stores
+        .filter((s) => s.platformId === platformId)
+        .map((s) => ({ id: s.id, name: s.name, sortOrder: s.sortOrder }));
+      return jsonOk({ stores, moved: true, platformId, platformOrder });
     }
 
     if (action === "reorder_store") {

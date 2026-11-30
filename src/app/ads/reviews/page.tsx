@@ -306,11 +306,10 @@ export default function AdsReviewsPage() {
     const next = [...sorted];
     [next[idx], next[swapIdx]] = [next[swapIdx]!, next[idx]!];
     const orderedIds = next.map((s) => s.id);
-    storesFetchGen.current += 1;
     applyStoresReorder(platformId, orderedIds);
 
     setReorderBusyId(storeId);
-  setManageMsg("순서 저장 중…", "muted");
+    setManageMsg("순서 저장 중…", "muted");
     try {
       const res = await fetch("/api/ads", {
         method: "POST",
@@ -339,6 +338,15 @@ export default function AdsReviewsPage() {
       }
       reviewsLoadVersion.current += 1;
       if (data.stores?.length) setStores(data.stores);
+      const platformOrder = data.platformOrder as Array<{ sortOrder: number }> | undefined;
+      const distinctOrders = new Set(platformOrder?.map((s) => s.sortOrder) ?? []);
+      if (platformOrder?.length && distinctOrders.size < 2 && [...distinctOrders][0] === 0) {
+        setManageMsg(
+          "순서 저장 API는 성공했지만 DB sort_order 가 갱신되지 않았습니다. 잠시 후 다시 시도하거나 관리자에게 알려주세요.",
+          "danger",
+        );
+        return;
+      }
       setManageMsg("점포 순서를 변경했습니다.", "ok");
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : "네트워크 오류로 순서 변경에 실패했습니다.", "danger");
