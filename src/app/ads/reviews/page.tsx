@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { AdsChipGroup } from "@/components/ads/AdsChipGroup";
 import { AdsStatCards } from "@/components/ads/AdsStatCards";
@@ -59,6 +59,7 @@ export default function AdsReviewsPage() {
   const [platformForm, setPlatformForm] = useState({ name: "", code: "", colorCode: "#3B82F6" });
   const [bulkDate, setBulkDate] = useState(now.toISOString().slice(0, 10));
   const [bulkRows, setBulkRows] = useState<Record<number, string>>({});
+  const reviewsLoadVersion = useRef(0);
 
   const monthDays = daysInMonth(year, month);
 
@@ -91,10 +92,14 @@ export default function AdsReviewsPage() {
   }
 
   async function loadReviews(id: number, y: number, m: number) {
+    const token = ++reviewsLoadVersion.current;
     setLoading(true);
     try {
-      const res = await fetch(`/api/ads?type=reviews&branchId=${id}&year=${y}&month=${m}`);
+      const res = await fetch(`/api/ads?type=reviews&branchId=${id}&year=${y}&month=${m}`, {
+        cache: "no-store",
+      });
       const data = await res.json();
+      if (token !== reviewsLoadVersion.current) return;
       if (!data.success) {
         setMessage(data.message || "불러오기 실패");
         return;
@@ -106,7 +111,7 @@ export default function AdsReviewsPage() {
       for (const s of data.stores || []) rows[s.id] = "";
       setBulkRows(rows);
     } finally {
-      setLoading(false);
+      if (token === reviewsLoadVersion.current) setLoading(false);
     }
   }
 
@@ -245,7 +250,7 @@ export default function AdsReviewsPage() {
   }
 
   async function reorderStore(storeId: number, platformId: number, direction: "up" | "down") {
-    if (!branchId || !canManageStores) return;
+    if (!branchId) return;
     const list = stores.filter((s) => s.platformId === platformId).sort(compareAdsStores);
     const idx = list.findIndex((s) => s.id === storeId);
     if (idx < 0) {
@@ -265,6 +270,7 @@ export default function AdsReviewsPage() {
       const res = await fetch("/api/ads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        cache: "no-store",
         body: JSON.stringify({
           action: "set_store_order",
           branchId,
@@ -277,12 +283,11 @@ export default function AdsReviewsPage() {
         setMessage(data.message || "순서 변경 실패");
         return;
       }
-      setMessage("");
+      reviewsLoadVersion.current += 1;
       if (data.stores?.length) {
         setStores(data.stores);
-      } else {
-        loadReviews(branchId, year, month);
       }
+      setMessage("점포 순서를 변경했습니다.");
     } finally {
       setReorderBusyId(null);
     }

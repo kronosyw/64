@@ -320,7 +320,7 @@ export async function ensureBranchStoreSortOrders(branchId: number) {
 }
 
 /** 지점 리뷰 로드 전 점포 목록 정리 (중복·잘못된 지점·sortOrder). */
-export async function alignBranchAdStores(branchId: number) {
+export async function alignBranchAdStores(branchId: number, options?: { reindex?: boolean }) {
   const branch = await prisma.branch.findFirst({
     where: { id: branchId },
     select: { code: true },
@@ -331,7 +331,9 @@ export async function alignBranchAdStores(branchId: number) {
   if (code === "SP01" || code === "YT01") {
     await deactivateMisplacedCompetitorStores(branchId, code);
   }
-  await ensureBranchStoreSortOrders(branchId);
+  if (options?.reindex !== false) {
+    await ensureBranchStoreSortOrders(branchId);
+  }
 }
 
 export async function reorderAdStoreInPlatform(
@@ -363,27 +365,24 @@ export async function reorderAdStoreInPlatform(
 export async function applyStoreOrder(branchId: number, platformId: number, orderedIds: number[]) {
   const peers = await prisma.adStore.findMany({
     where: { branchId, platformId, isActive: true },
+    orderBy: adStoreListOrder,
     select: { id: true },
   });
-  const peerSet = new Set(peers.map((p) => p.id));
-  const unique = orderedIds.filter((id, i) => orderedIds.indexOf(id) === i);
-  const valid = unique.filter((id) => peerSet.has(id));
-
-  let finalIds = valid;
-  if (valid.length !== peerSet.size) {
-    const missing = peers
-      .map((p) => p.id)
-      .filter((id) => !valid.includes(id))
-      .sort((a, b) => a - b);
-    finalIds = [...valid, ...missing];
+  const peerIds = peers.map((p) => p.id);
+  const peerSet = new Set(peerIds);
+  const seen = new Set<number>();
+  const merged: number[] = [];
+  for (const id of orderedIds) {
+    if (!peerSet.has(id) || seen.has(id)) continue;
+    merged.push(id);
+    seen.add(id);
   }
-
-  if (finalIds.length !== peerSet.size) {
-    throw new Error("순서 목록이 현재 점포와 일치하지 않습니다.");
+  for (const id of peerIds) {
+    if (!seen.has(id)) merged.push(id);
   }
 
   await prisma.$transaction(
-    finalIds.map((id, i) =>
+    merged.map((id, i) =>
       prisma.adStore.update({ where: { id }, data: { sortOrder: (i + 1) * 10 } }),
     ),
   );

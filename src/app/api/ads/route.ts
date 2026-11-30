@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+
+export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import {
   ensureBranch,
@@ -90,7 +92,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (type === "reviews") {
-      await alignBranchAdStores(branchId);
+      await alignBranchAdStores(branchId, { reindex: false });
       const [stores, reviews, prevByStore] = await Promise.all([
         prisma.adStore.findMany({
           where: { branchId, isActive: true },
