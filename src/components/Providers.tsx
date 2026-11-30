@@ -1,10 +1,12 @@
 "use client";
 
 import { SessionProvider } from "next-auth/react";
+import { SessionActivityRenewal } from "@/components/SessionActivityRenewal";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <SessionProvider refetchInterval={5 * 60} refetchOnWindowFocus>
+    <SessionProvider refetchOnWindowFocus>
+      <SessionActivityRenewal />
       {children}
     </SessionProvider>
   );

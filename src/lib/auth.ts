@@ -32,10 +32,10 @@ declare module "next-auth/jwt" {
   }
 }
 
-/** Seconds until JWT/session expiry (default 8h). Set AUTH_SESSION_MAX_AGE in env. */
+/** Seconds until JWT/session expiry (default 30m). Set AUTH_SESSION_MAX_AGE in env. */
 function sessionMaxAgeSeconds() {
-  const raw = Number(process.env.AUTH_SESSION_MAX_AGE ?? 28_800);
-  if (!Number.isFinite(raw) || raw < 300) return 28_800;
+  const raw = Number(process.env.AUTH_SESSION_MAX_AGE ?? 1_800);
+  if (!Number.isFinite(raw) || raw < 60) return 1_800;
   return Math.floor(raw);
 }
 
@@ -117,13 +117,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: {
     strategy: "jwt",
     maxAge: sessionMaxAgeSeconds(),
-    /** 고정 만료(로그인 시점 + maxAge). 활동으로 연장하지 않음. */
+    /** 활동 시 세션 만료를 maxAge만큼 연장 (슬라이딩). */
     updateAge: 0,
   },
   jwt: { maxAge: sessionMaxAgeSeconds() },
   pages: { signIn: "/login" },
   callbacks: {
     async jwt({ token, user }) {
+      const maxAge = sessionMaxAgeSeconds();
+      const now = Math.floor(Date.now() / 1000);
+
       if (user) {
         token.role = user.role;
         token.branchIds = user.branchIds;
@@ -131,6 +134,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.sub = user.id;
         token.name = user.name;
       } else if (token.sub) {
+        if (typeof token.exp === "number" && now >= token.exp) {
+          return {};
+        }
         const employee = await prisma.employee.findUnique({
           where: { id: Number(token.sub) },
         });
@@ -141,6 +147,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.branchIds = await resolveBranchIds(employee.id, employee.role, employee.branchId);
         token.loginId = employee.loginId;
         token.name = employee.name;
+      }
+
+      if (token.sub && token.role) {
+        token.exp = now + maxAge;
       }
       return token;
     },

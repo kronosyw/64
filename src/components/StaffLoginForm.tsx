@@ -70,7 +70,7 @@ export function StaffLoginForm() {
           <BrandMark size={56} />
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">직원 로그인</h1>
           <p className="mt-1 text-sm text-muted">지점 · 이름 · 비밀번호로 일정을 확인합니다.</p>
-          <p className="mt-1 text-xs text-muted">로그인 유지 8시간(만료 후 다시 로그인)</p>
+          <p className="mt-1 text-xs text-muted">30분 미사용 시 자동 로그아웃(사용 중이면 연장)</p>
           <div className="mt-5 h-1 w-16 rounded-full bg-gradient-to-r from-gold to-ink" aria-hidden />
         </div>
 
