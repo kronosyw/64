@@ -19,4 +19,5 @@ else
   echo "Skipping prisma migrate deploy (no DATABASE_URL in build environment)."
 fi
 
+npx prisma generate
 npx next build

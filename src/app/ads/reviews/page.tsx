@@ -323,7 +323,13 @@ export default function AdsReviewsPage() {
           orderedIds,
         }),
       });
-      let data: { success?: boolean; message?: string; stores?: AdsStore[]; moved?: boolean };
+      let data: {
+        success?: boolean;
+        message?: string;
+        stores?: AdsStore[];
+        moved?: boolean;
+        platformOrder?: Array<{ id: number; name: string; sortOrder: number }>;
+      };
       try {
         data = await res.json();
       } catch {
