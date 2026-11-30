@@ -35,8 +35,9 @@ type Review = { id: number; storeId: number; reviewDate: string; reviewCount: nu
 
 export default function AdsReviewsPage() {
   const now = new Date();
-  const { data: authSession } = useSession();
-  const canManageStores = isOwnerLevel(authSession?.user?.role ?? "");
+  const { data: authSession, status: authStatus } = useSession();
+  const canManageStores =
+    authStatus === "authenticated" && isOwnerLevel(authSession?.user?.role ?? "");
   const [branches, setBranches] = useState<AdsBranch[]>([]);
   const [branchId, setBranchId] = useState<number | null>(null);
   const [year, setYear] = useState(now.getFullYear());
@@ -53,6 +54,8 @@ export default function AdsReviewsPage() {
   const [message, setMessage] = useState("");
   const [showStoreManage, setShowStoreManage] = useState(false);
   const [reorderBusyId, setReorderBusyId] = useState<number | null>(null);
+  const [storeManageMessage, setStoreManageMessage] = useState("");
+  const [storeManageMessageTone, setStoreManageMessageTone] = useState<"muted" | "danger" | "ok">("muted");
   const [showPlatform, setShowPlatform] = useState(false);
   const [showBulk, setShowBulk] = useState(false);
   const [storeForm, setStoreForm] = useState({ name: "", platformId: "", storeType: "OWN" });
@@ -123,18 +126,11 @@ export default function AdsReviewsPage() {
     if (branchId) loadReviews(branchId, year, month);
   }, [branchId, year, month]);
 
-  async function refreshStoresOnly(id: number) {
-    const res = await fetch(`/api/ads?type=stores&branchId=${id}`, { cache: "no-store" });
-    const data = await res.json();
-    if (data.success) {
-      reviewsLoadVersion.current += 1;
-      setStores(data.stores || []);
-    }
+  function setManageMsg(text: string, tone: "muted" | "danger" | "ok" = "muted") {
+    setStoreManageMessage(text);
+    setStoreManageMessageTone(tone);
+    setMessage(text);
   }
-
-  useEffect(() => {
-    if (showStoreManage && branchId) void refreshStoresOnly(branchId);
-  }, [showStoreManage, branchId]);
 
   const reviewMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -284,47 +280,69 @@ export default function AdsReviewsPage() {
     direction: "up" | "down",
     list: AdsStore[],
   ) {
-    if (!branchId) return;
+    if (!branchId) {
+      setManageMsg("지점을 선택해 주세요.", "danger");
+      return;
+    }
+    if (authStatus === "loading") {
+      setManageMsg("로그인 정보 확인 중입니다. 잠시 후 다시 눌러 주세요.", "muted");
+      return;
+    }
+    if (authStatus === "authenticated" && !canManageStores) {
+      setManageMsg("사장·최고관리자만 점포 순서를 변경할 수 있습니다.", "danger");
+      return;
+    }
     const sorted = [...list].sort(compareAdsStores);
     const idx = sorted.findIndex((s) => s.id === storeId);
     if (idx < 0) {
-      setMessage("점포를 찾을 수 없습니다. 목록을 새로고침해 주세요.");
+      setManageMsg("점포를 찾을 수 없습니다. 모달을 닫았다가 다시 열어 주세요.", "danger");
       return;
     }
     const swapIdx = direction === "up" ? idx - 1 : idx + 1;
     if (swapIdx < 0 || swapIdx >= sorted.length) {
-      setMessage("더 이상 위·아래로 이동할 수 없습니다.");
+      setManageMsg("더 이상 위·아래로 이동할 수 없습니다.", "muted");
       return;
     }
     const next = [...sorted];
     [next[idx], next[swapIdx]] = [next[swapIdx]!, next[idx]!];
     const orderedIds = next.map((s) => s.id);
+    storesFetchGen.current += 1;
     applyStoresReorder(platformId, orderedIds);
 
     setReorderBusyId(storeId);
+  setManageMsg("순서 저장 중…", "muted");
     try {
       const res = await fetch("/api/ads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
+        credentials: "same-origin",
         body: JSON.stringify({
-          action: "swap_store_order",
+          action: "set_store_order",
           branchId,
-          storeId,
-          direction,
+          platformId: Number(platformId),
+          orderedIds,
         }),
       });
-      const data = await res.json();
+      let data: { success?: boolean; message?: string; stores?: AdsStore[]; moved?: boolean };
+      try {
+        data = await res.json();
+      } catch {
+        setManageMsg(`서버 응답 오류 (${res.status}). 새로고침 후 다시 시도해 주세요.`, "danger");
+        if (branchId) void loadReviews(branchId, year, month);
+        return;
+      }
       if (!res.ok || !data.success) {
-        setMessage(data.message || `순서 변경 실패 (${res.status})`);
+        setManageMsg(data.message || `순서 변경 실패 (${res.status})`, "danger");
         if (branchId) void loadReviews(branchId, year, month);
         return;
       }
       reviewsLoadVersion.current += 1;
       if (data.stores?.length) setStores(data.stores);
-      setMessage(
-        data.moved === false ? "더 이상 위·아래로 이동할 수 없습니다." : "점포 순서를 변경했습니다.",
-      );
+      setManageMsg("점포 순서를 변경했습니다.", "ok");
+    } catch (err) {
+      setManageMsg(err instanceof Error ? err.message : "네트워크 오류로 순서 변경에 실패했습니다.", "danger");
+      if (branchId) void loadReviews(branchId, year, month);
     } finally {
       setReorderBusyId(null);
     }
@@ -596,13 +614,21 @@ export default function AdsReviewsPage() {
       {showStoreManage ? (
         <Modal
           title="점포 관리"
-          onClose={() => setShowStoreManage(false)}
+          onClose={() => {
+            setShowStoreManage(false);
+            setStoreManageMessage("");
+          }}
           footer={
             <Button type="button" variant="ghost" size="lg" className="w-full" onClick={() => setShowStoreManage(false)}>
               닫기
             </Button>
           }
         >
+          {storeManageMessage ? (
+            <Message tone={storeManageMessageTone === "ok" ? "ok" : storeManageMessageTone}>
+              {storeManageMessage}
+            </Message>
+          ) : null}
           <p className="text-sm text-muted">
             현재 지점: <span className="font-medium text-foreground">{activeBranchName || "—"}</span>
             <span className="ml-1">(이 지점에만 등록·정렬됩니다)</span>

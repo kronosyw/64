@@ -11,6 +11,7 @@ import {
   requireApiOps,
 } from "@/lib/api";
 import { calcAdMetrics, summarizeCosts } from "@/lib/ads";
+import { canManageBranches } from "@/lib/roles";
 import {
   adStoreListOrder,
   alignBranchAdStores,
@@ -406,7 +407,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "swap_store_order") {
-      await requireApiAdStoreManager();
+      if (!canManageBranches(session.user.role)) {
+        return jsonError("사장·최고관리자만 점포 순서를 변경할 수 있습니다.", 403);
+      }
       const branchId = Number(body.branchId);
       const storeId = Number(body.storeId);
       const direction = body.direction === "down" ? "down" : "up";
@@ -430,7 +433,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "set_store_order") {
-      await requireApiAdStoreManager();
+      if (!canManageBranches(session.user.role)) {
+        return jsonError("사장·최고관리자만 점포 순서를 변경할 수 있습니다.", 403);
+      }
       const branchId = Number(body.branchId);
       const platformId = Number(body.platformId);
       const orderedIds = Array.isArray(body.orderedIds)
@@ -441,14 +446,15 @@ export async function POST(req: NextRequest) {
       try {
         await applyStoreOrder(branchId, platformId, orderedIds);
       } catch (e) {
-        return jsonError(e instanceof Error ? e.message : "순서 저장 실패");
+        console.error("set_store_order", e);
+        return jsonError(e instanceof Error ? e.message : "순서 저장 실패", 500);
       }
       const stores = await prisma.adStore.findMany({
         where: { branchId, isActive: true },
         include: { platform: true },
         orderBy: adStoreListOrder,
       });
-      return jsonOk({ stores });
+      return jsonOk({ stores, moved: true });
     }
 
     if (action === "reorder_store") {
