@@ -17,6 +17,7 @@ import {
   applyStoreOrder,
   prevReviewCountByStore,
   reorderAdStoreInPlatform,
+  swapAdStoreOrder,
 } from "@/lib/ad-stores";
 
 function monthRange(year: number, month: number) {
@@ -45,6 +46,7 @@ export async function GET(req: NextRequest) {
     if (!branchId) return jsonError("지점 없음", 403);
 
     if (type === "stores") {
+      await alignBranchAdStores(branchId, { reindex: false });
       const storeType = req.nextUrl.searchParams.get("storeType");
       const stores = await prisma.adStore.findMany({
         where: {
@@ -401,6 +403,30 @@ export async function POST(req: NextRequest) {
         data: { ...payload, sortOrder: (maxSort._max.sortOrder ?? 0) + 10 },
       });
       return jsonOk({ store }, 201);
+    }
+
+    if (action === "swap_store_order") {
+      await requireApiAdStoreManager();
+      const branchId = Number(body.branchId);
+      const storeId = Number(body.storeId);
+      const direction = body.direction === "down" ? "down" : "up";
+      ensureBranch(session.user.branchIds, branchId);
+      const result = await swapAdStoreOrder(branchId, storeId, direction);
+      if (result === "not_found") return jsonError("점포 없음", 404);
+      if (result === "limit") {
+        const stores = await prisma.adStore.findMany({
+          where: { branchId, isActive: true },
+          include: { platform: true },
+          orderBy: adStoreListOrder,
+        });
+        return jsonOk({ stores, moved: false });
+      }
+      const stores = await prisma.adStore.findMany({
+        where: { branchId, isActive: true },
+        include: { platform: true },
+        orderBy: adStoreListOrder,
+      });
+      return jsonOk({ stores, moved: true });
     }
 
     if (action === "set_store_order") {

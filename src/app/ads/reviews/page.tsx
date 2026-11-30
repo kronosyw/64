@@ -123,6 +123,19 @@ export default function AdsReviewsPage() {
     if (branchId) loadReviews(branchId, year, month);
   }, [branchId, year, month]);
 
+  async function refreshStoresOnly(id: number) {
+    const res = await fetch(`/api/ads?type=stores&branchId=${id}`, { cache: "no-store" });
+    const data = await res.json();
+    if (data.success) {
+      reviewsLoadVersion.current += 1;
+      setStores(data.stores || []);
+    }
+  }
+
+  useEffect(() => {
+    if (showStoreManage && branchId) void refreshStoresOnly(branchId);
+  }, [showStoreManage, branchId]);
+
   const reviewMap = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of reviews) map.set(`${r.storeId}:${dateKey(r.reviewDate)}`, r.reviewCount);
@@ -249,21 +262,44 @@ export default function AdsReviewsPage() {
     }
   }
 
-  async function reorderStore(storeId: number, platformId: number, direction: "up" | "down") {
+  function applyStoresReorder(platformId: number, orderedIds: number[]) {
+    const rank = new Map(orderedIds.map((id, i) => [id, (i + 1) * 10]));
+    setStores((prev) =>
+      [...prev]
+        .map((s) =>
+          Number(s.platformId) === Number(platformId) && rank.has(s.id)
+            ? { ...s, sortOrder: rank.get(s.id)! }
+            : s,
+        )
+        .sort((a, b) => {
+          if (a.platformId !== b.platformId) return a.platformId - b.platformId;
+          return compareAdsStores(a, b);
+        }),
+    );
+  }
+
+  async function reorderStore(
+    storeId: number,
+    platformId: number,
+    direction: "up" | "down",
+    list: AdsStore[],
+  ) {
     if (!branchId) return;
-    const list = stores.filter((s) => s.platformId === platformId).sort(compareAdsStores);
-    const idx = list.findIndex((s) => s.id === storeId);
+    const sorted = [...list].sort(compareAdsStores);
+    const idx = sorted.findIndex((s) => s.id === storeId);
     if (idx < 0) {
       setMessage("점포를 찾을 수 없습니다. 목록을 새로고침해 주세요.");
       return;
     }
     const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-    if (swapIdx < 0 || swapIdx >= list.length) {
+    if (swapIdx < 0 || swapIdx >= sorted.length) {
       setMessage("더 이상 위·아래로 이동할 수 없습니다.");
       return;
     }
-    const next = [...list];
+    const next = [...sorted];
     [next[idx], next[swapIdx]] = [next[swapIdx]!, next[idx]!];
+    const orderedIds = next.map((s) => s.id);
+    applyStoresReorder(platformId, orderedIds);
 
     setReorderBusyId(storeId);
     try {
@@ -272,22 +308,23 @@ export default function AdsReviewsPage() {
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify({
-          action: "set_store_order",
+          action: "swap_store_order",
           branchId,
-          platformId,
-          orderedIds: next.map((s) => s.id),
+          storeId,
+          direction,
         }),
       });
       const data = await res.json();
-      if (!data.success) {
-        setMessage(data.message || "순서 변경 실패");
+      if (!res.ok || !data.success) {
+        setMessage(data.message || `순서 변경 실패 (${res.status})`);
+        if (branchId) void loadReviews(branchId, year, month);
         return;
       }
       reviewsLoadVersion.current += 1;
-      if (data.stores?.length) {
-        setStores(data.stores);
-      }
-      setMessage("점포 순서를 변경했습니다.");
+      if (data.stores?.length) setStores(data.stores);
+      setMessage(
+        data.moved === false ? "더 이상 위·아래로 이동할 수 없습니다." : "점포 순서를 변경했습니다.",
+      );
     } finally {
       setReorderBusyId(null);
     }
@@ -593,7 +630,7 @@ export default function AdsReviewsPage() {
                               type="button"
                               disabled={rowIdx === 0 || reorderBusyId === store.id}
                               aria-label="위로"
-                              onClick={() => reorderStore(store.id, platformId, "up")}
+                              onClick={() => reorderStore(store.id, platformId, "up", list)}
                               className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-card text-[10px] text-muted hover:bg-paper disabled:opacity-30"
                             >
                               ▲
@@ -602,7 +639,7 @@ export default function AdsReviewsPage() {
                               type="button"
                               disabled={rowIdx === list.length - 1 || reorderBusyId === store.id}
                               aria-label="아래로"
-                              onClick={() => reorderStore(store.id, platformId, "down")}
+                              onClick={() => reorderStore(store.id, platformId, "down", list)}
                               className="inline-flex h-6 w-6 items-center justify-center rounded border border-line bg-card text-[10px] text-muted hover:bg-paper disabled:opacity-30"
                             >
                               ▼

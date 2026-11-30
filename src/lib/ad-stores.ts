@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { compareAdsStores } from "@/lib/ads-ui";
 import type { AdStore, StoreType } from "@prisma/client";
 
 const OWN_NAME_ALIASES: Record<string, string> = {
@@ -362,6 +363,32 @@ export async function reorderAdStoreInPlatform(
 }
 
 /** 화면에서 확정한 점포 id 순서대로 sortOrder 를 저장 (DB·UI 불일치 방지). */
+/** DB·화면과 동일한 compare 로 정렬한 뒤 한 칸 위/아래 이동. */
+export async function swapAdStoreOrder(
+  branchId: number,
+  storeId: number,
+  direction: "up" | "down",
+): Promise<"ok" | "not_found" | "limit"> {
+  const current = await prisma.adStore.findFirst({
+    where: { id: storeId, branchId, isActive: true },
+  });
+  if (!current) return "not_found";
+
+  const peers = await prisma.adStore.findMany({
+    where: { branchId, platformId: current.platformId, isActive: true },
+  });
+  peers.sort(compareAdsStores);
+  const idx = peers.findIndex((s) => s.id === storeId);
+  if (idx < 0) return "not_found";
+  const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+  if (swapIdx < 0 || swapIdx >= peers.length) return "limit";
+
+  const ids = peers.map((s) => s.id);
+  [ids[idx], ids[swapIdx]] = [ids[swapIdx]!, ids[idx]!];
+  await applyStoreOrder(branchId, current.platformId, ids);
+  return "ok";
+}
+
 export async function applyStoreOrder(branchId: number, platformId: number, orderedIds: number[]) {
   const peers = await prisma.adStore.findMany({
     where: { branchId, platformId, isActive: true },
