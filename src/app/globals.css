@@ -177,6 +177,8 @@
     font-size: 7pt;
     line-height: 1.2;
     color: #000;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   body.payroll-printing .payroll-print-title {
@@ -193,6 +195,19 @@
     font-size: 7.5pt;
     font-weight: 700;
     margin: 1.5mm 0 0.5mm;
+    padding: 0.8mm 1.2mm;
+  }
+
+  body.payroll-printing .payroll-print-section-title--four {
+    background-color: #e8f0fe !important;
+  }
+
+  body.payroll-printing .payroll-print-section-title--three {
+    background-color: #fef9c3 !important;
+  }
+
+  body.payroll-printing .payroll-print-section-title--daily {
+    background-color: #ffedd5 !important;
   }
 
   body.payroll-printing .payroll-print-table {
@@ -210,6 +225,22 @@
     text-align: center;
     vertical-align: middle;
     word-break: keep-all;
+  }
+
+  body.payroll-printing .payroll-print-table--four thead tr {
+    background-color: #e8f0fe !important;
+  }
+
+  body.payroll-printing .payroll-print-table--three thead tr {
+    background-color: #fef9c3 !important;
+  }
+
+  body.payroll-printing .payroll-print-table--daily thead tr {
+    background-color: #ffedd5 !important;
+  }
+
+  body.payroll-printing .payroll-print-table thead th {
+    font-weight: 700;
   }
 
   body.payroll-printing .payroll-print-table .text-right {

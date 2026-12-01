@@ -927,6 +927,7 @@ export default function PayrollPage() {
               <PayrollPrintSheet
                 branchName={selected.branch?.name ?? ""}
                 month={selected.month}
+                taxType={taxType}
                 four={grouped.four}
                 three={grouped.three}
                 daily={grouped.daily}
