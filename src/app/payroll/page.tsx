@@ -17,9 +17,17 @@ import {
   defaultPayBasisForCategory,
   isHourlyPayrollItem,
 } from "@/lib/payroll";
-import { categoryLabel, maskSsn, payBasisLabel, payrollStatusLabel, toDateInput } from "@/lib/hr";
+import { BranchSwitcher } from "@/components/ads/BranchSwitcher";
+import type { AdsBranch } from "@/lib/ads-ui";
+import {
+  categoryLabel,
+  filterOperationalBranches,
+  maskSsn,
+  payBasisLabel,
+  payrollStatusLabel,
+  toDateInput,
+} from "@/lib/hr";
 
-type Branch = { id: number; name: string };
 type PayrollItem = {
   id: number;
   employeeName: string;
@@ -495,7 +503,7 @@ function EditableSectionTable({
 }
 
 export default function PayrollPage() {
-  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branches, setBranches] = useState<AdsBranch[]>([]);
   const [branchId, setBranchId] = useState<number | null>(null);
   const [list, setList] = useState<Payroll[]>([]);
   const [selected, setSelected] = useState<Payroll | null>(null);
@@ -513,8 +521,14 @@ export default function PayrollPage() {
     const res = await fetch("/api/branches");
     const data = await res.json();
     if (data.success && data.branches.length) {
-      setBranches(data.branches);
-      setBranchId(data.branches[0].id);
+      const list = filterOperationalBranches(data.branches as AdsBranch[]).map((b) => ({
+        ...b,
+        code: b.code ?? undefined,
+      }));
+      setBranches(list);
+      if (list.length) {
+        setBranchId((prev) => (prev && list.some((b) => b.id === prev) ? prev : list[0].id));
+      }
     }
   }
 
@@ -672,16 +686,20 @@ export default function PayrollPage() {
         <PageHeader
           title="급여대장"
           description="스케줄 집계·4대보험/3.3% 계산 후 인쇄·CSV로 세무사에게 전달합니다."
-          actions={
-            <TextSelect className="w-auto" value={branchId ?? ""} onChange={(e) => setBranchId(Number(e.target.value))}>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </TextSelect>
-          }
         />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="shrink-0 text-sm font-medium text-muted">지점</span>
+          <BranchSwitcher
+            branches={branches}
+            value={branchId}
+            onChange={(id) => {
+              setBranchId(id);
+              setSelected(null);
+              setMessage("");
+            }}
+          />
+        </div>
 
         <Panel className="flex flex-wrap items-end gap-2">
           <label className="text-sm text-ink">

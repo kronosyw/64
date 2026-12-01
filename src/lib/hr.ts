@@ -57,3 +57,14 @@ export function payrollStatusLabel(status: string) {
   if (status === "PAID") return "지급완료";
   return "작성중";
 }
+
+/** 급여·현장 운영 지점만 (본점/본사 시드 제외). */
+export function filterOperationalBranches<T extends { name: string; code?: string | null }>(branches: T[]): T[] {
+  return branches.filter((b) => {
+    const name = String(b.name || "").trim();
+    const code = String(b.code ?? "").trim().toUpperCase();
+    if (name === "본점") return false;
+    if (code === "HQ01" || code === "HQ") return false;
+    return true;
+  });
+}
