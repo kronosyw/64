@@ -132,7 +132,7 @@ export default function MyPayrollSlipPage() {
                 <DetailRow label="근무일" value={String(selected.workDays)} />
                 <DetailRow label="휴무일" value={String(selected.offDays)} />
                 <DetailRow label="실근무시간" value={String(selected.actualHours)} />
-                <DetailRow label="초과시간" value={String(selected.overtimeHours)} />
+                <DetailRow label="추가근무" value={`${String(selected.overtimeHours)}시간`} />
                 <DetailRow
                   label="기준급여"
                   value={selected.monthlySalary != null ? money(selected.monthlySalary) : "-"}

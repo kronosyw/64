@@ -6,7 +6,6 @@ import {
   aggregateSchedules,
   calcPayrollItem,
   defaultPayBasisForCategory,
-  deriveOvertimeHours,
   isHourlyPayrollItem,
   resolveCategory,
 } from "@/lib/payroll";
@@ -208,11 +207,8 @@ export async function PATCH(req: NextRequest) {
         const workDays = item.workDays !== undefined ? Number(item.workDays) : row.workDays;
         const actualHours =
           item.actualHours !== undefined ? Number(item.actualHours) : Number(row.actualHours);
-        let overtimeHours =
+        const overtimeHours =
           item.overtimeHours !== undefined ? Number(item.overtimeHours) : Number(row.overtimeHours);
-        if (item.actualHours !== undefined || item.workDays !== undefined) {
-          overtimeHours = deriveOvertimeHours(actualHours, workDays);
-        }
         const offDays = item.offDays !== undefined ? Number(item.offDays) : row.offDays;
         const weekMode = item.weekMode !== undefined ? Number(item.weekMode) : row.weekMode;
         const isFullAttendance =

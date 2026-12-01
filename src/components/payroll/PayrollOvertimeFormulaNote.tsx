@@ -8,22 +8,21 @@ export function PayrollOvertimeFormulaNote({ className = "" }: { className?: str
       <ul className="mt-1 list-disc space-y-0.5 pl-4">
         <li>
           <strong className="text-foreground">주 5일</strong> 연장시급 = 월급 ÷{" "}
-          <span className="font-mono">252</span> → 연장수당 = 연장시급 × 초과시간
+          <span className="font-mono">252</span> → 추가수당 = 연장시급 × 추가근무시간
         </li>
         <li>
           <strong className="text-foreground">주 6일</strong> 연장시급 = 월급 ÷{" "}
-          <span className="font-mono">260</span> → 연장수당 = 연장시급 × 초과시간
+          <span className="font-mono">260</span> → 추가수당 = 연장시급 × 추가근무시간
         </li>
         <li>
-          <strong className="text-foreground">만근</strong> 기본급 = 월급 + (연장시급 × 초과시간)
+          <strong className="text-foreground">만근</strong> 세전 = 월급 + (연장시급 × 추가근무)
         </li>
         <li>
           <strong className="text-foreground">일할</strong> 기본급 = (월급 ÷ 당월 평일수) × 근무일 + (연장시급 ×
-          초과시간)
+          추가근무)
         </li>
         <li>
-          <strong className="text-foreground">시급제</strong> 기본급 = 시급 × 실근무시간 (연장시간은 실근무 집계에
-          포함)
+          <strong className="text-foreground">시급제</strong> 세전 = 시급 × 실근무 + (시급 × 추가근무)
         </li>
       </ul>
       <p className="mt-1 text-[0.7rem]">

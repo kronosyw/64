@@ -15,8 +15,8 @@ import { EmployeeCategory, PayrollTaxType } from "@prisma/client";
 import {
   calcPayrollItem,
   defaultPayBasisForCategory,
-  deriveOvertimeHours,
   isHourlyPayrollItem,
+  payrollExtraHourlyRate,
 } from "@/lib/payroll";
 import { BranchSwitcher } from "@/components/ads/BranchSwitcher";
 import { PayrollPrintSheet } from "@/components/payroll/PayrollPrintSheet";
@@ -204,7 +204,7 @@ function downloadLedger(payroll: Payroll) {
     "기준급여",
     "근무일",
     "시간",
-    "초과",
+    "추가근무",
     "기본급",
     "연장",
     "총지급",
@@ -321,7 +321,7 @@ function SectionTable({
                     </span>
                   </div>
                   {Number(i.overtimeHours) > 0 ? (
-                    <span className="block text-muted">초과 {String(i.overtimeHours)}</span>
+                    <span className="block text-muted">추가 {String(i.overtimeHours)}</span>
                   ) : null}
                 </td>
                 <td className={`${LEDGER_TD} font-mono font-medium`}>
@@ -408,6 +408,14 @@ function EditableSectionTable({
                   : category === EmployeeCategory.DAILY
                     ? "HOURLY"
                     : i.payBasis ?? "MONTHLY";
+              const isPartTimeHourly = isHourlyPayrollItem(category, payBasisLocked);
+              const extraRate = payrollExtraHourlyRate(
+                category,
+                Number(i.monthlySalary ?? 0),
+                i.weekMode === 6 ? 6 : 5,
+                isPartTimeHourly,
+              );
+              const extraPayEnabled = category !== EmployeeCategory.FULL_TIME_4INS;
               return (
                 <tr key={i.id} className="border-t border-line align-top">
                   <td className={`${LEDGER_TD} font-mono`}>{idx + 1}</td>
@@ -524,25 +532,39 @@ function EditableSectionTable({
                         </span>
                       </div>
                       <label className="text-[0.65rem] text-muted">
-                        초과
-                        <TextInput
-                          type="number"
-                          step="0.01"
-                          className={`mt-0.5 ${LEDGER_INPUT_HOURS}`}
-                          value={i.overtimeHours}
-                          onChange={(e) =>
-                            onChange(i.id, {
-                              overtimeHours: Number(e.target.value),
-                            })
-                          }
-                        />
+                        추가근무
+                        {extraPayEnabled ? (
+                          <TextInput
+                            type="number"
+                            step="0.01"
+                            min={0}
+                            className={`mt-0.5 ${LEDGER_INPUT_HOURS}`}
+                            value={i.overtimeHours}
+                            onChange={(e) =>
+                              onChange(i.id, {
+                                overtimeHours: Number(e.target.value),
+                              })
+                            }
+                          />
+                        ) : (
+                          <span className="mt-0.5 block py-1 text-[0.7rem] text-muted">—</span>
+                        )}
+                        {extraPayEnabled ? (
+                          <span className="mt-0.5 block font-mono text-[0.6rem] text-muted">
+                            ×{" "}
+                            {isPartTimeHourly ? "시급" : "연장시급"}{" "}
+                            {extraRate.toLocaleString()} → 추가{" "}
+                            {i.overtimePay.toLocaleString()}
+                          </span>
+                        ) : null}
                       </label>
                     </div>
                   </td>
                   <td className={`${LEDGER_TD} font-mono font-medium`}>
                     <div>{(showDisplay === "PRE_TAX" ? i.totalPay : i.netPay).toLocaleString()}</div>
                     <div className="text-[0.65rem] font-normal text-muted">
-                      기본 {i.basePay.toLocaleString()} · 연장 {i.overtimePay.toLocaleString()}
+                      기본 {i.basePay.toLocaleString()}
+                      {i.overtimePay > 0 ? ` · 추가 ${i.overtimePay.toLocaleString()}` : ""}
                     </div>
                   </td>
                   <td className={`${LEDGER_TD} font-mono`}>{i.taxAmount.toLocaleString()}</td>
@@ -643,12 +665,6 @@ export default function PayrollPage() {
       return rows.map((row) => {
         if (row.id !== id) return row;
         const next = { ...row, ...patch };
-        if (patch.actualHours !== undefined || patch.workDays !== undefined) {
-          next.overtimeHours = deriveOvertimeHours(
-            Number(next.actualHours),
-            Number(next.workDays),
-          );
-        }
         return recalcDraftItem(next, taxType, selected.year, selected.month);
       });
     });

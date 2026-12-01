@@ -126,6 +126,21 @@ export function isHourlyPayrollItem(category: EmployeeCategory | string, payBasi
   return false;
 }
 
+/** 추가근무 수당에 쓰는 시급 (월급제 3.3%는 연장시급 = 월급÷252|260). */
+export function payrollExtraHourlyRate(
+  category: EmployeeCategory,
+  monthlySalary: number,
+  weekMode: number,
+  isPartTimeHourly: boolean,
+) {
+  if (category === EmployeeCategory.FULL_TIME_4INS) return 0;
+  if (category === EmployeeCategory.BUSINESS_INCOME_33 && !isPartTimeHourly) {
+    const divisor = weekMode === 6 ? 260 : 252;
+    return monthlySalary > 0 ? Math.round(monthlySalary / divisor) : 0;
+  }
+  return monthlySalary > 0 ? monthlySalary : 0;
+}
+
 export function calcPayrollItem(input: {
   category: EmployeeCategory;
   monthlySalary: number;
@@ -156,29 +171,30 @@ export function calcPayrollItem(input: {
   let basePay = 0;
   let overtimePay = 0;
 
+  const extraHours = Math.max(0, Number(overtimeHours) || 0);
+  const extraRate = payrollExtraHourlyRate(category, monthlySalary, weekMode, isPartTimeHourly);
+  const extraPay = Math.round(extraHours * extraRate);
+
   if (category === EmployeeCategory.FULL_TIME_4INS) {
     basePay = monthlySalary;
     overtimePay = 0;
   } else if (category === EmployeeCategory.BUSINESS_INCOME_33) {
     if (isPartTimeHourly) {
       basePay = Math.round(monthlySalary * actualHours);
-      overtimePay = 0;
+      overtimePay = extraPay;
     } else {
-      const divisor = weekMode === 6 ? 260 : 252;
-      const ovtRate = Math.round(monthlySalary / divisor);
       if (isFullAttendance) {
         basePay = monthlySalary;
-        overtimePay = Math.round(overtimeHours * ovtRate);
       } else {
         const weekdays = countWeekdays(year, month);
         const dailyRate = monthlySalary / weekdays;
         basePay = Math.round(workDays * dailyRate);
-        overtimePay = Math.round(overtimeHours * ovtRate);
       }
+      overtimePay = extraPay;
     }
   } else {
     basePay = Math.round(monthlySalary * actualHours);
-    overtimePay = 0;
+    overtimePay = extraPay;
   }
 
   const totalPay = basePay + overtimePay;
