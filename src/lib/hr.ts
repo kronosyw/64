@@ -53,8 +53,8 @@ export function maskSsn(ssn: string | null | undefined) {
 }
 
 export function payrollStatusLabel(status: string) {
-  if (status === "DONE") return "완료";
   if (status === "PAID") return "지급완료";
+  if (status === "DONE") return "작성완료";
   return "작성중";
 }
 

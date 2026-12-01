@@ -27,6 +27,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "운영",
     links: [
       { href: "/", label: "일정", roles: ["SUPERADMIN", "OWNER", "MANAGER", "STAFF", "PARTTIME"] },
+      { href: "/payroll/slip", label: "내 급여", roles: ["SUPERADMIN", "OWNER", "MANAGER", "STAFF", "PARTTIME"] },
       { href: "/board", label: "게시판", roles: ["SUPERADMIN", "OWNER", "MANAGER"] },
     ],
   },

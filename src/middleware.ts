@@ -45,10 +45,13 @@ export async function middleware(req: NextRequest) {
   if (token && isStaff) {
     const allowed =
       pathname === "/" ||
+      pathname === "/payroll/slip" ||
+      pathname.startsWith("/payroll/slip/") ||
       pathname.startsWith("/api/schedules") ||
       pathname.startsWith("/api/shifts") ||
       pathname.startsWith("/api/auth") ||
-      pathname.startsWith("/api/branches");
+      pathname.startsWith("/api/branches") ||
+      pathname.startsWith("/api/payroll/me");
     if (!allowed) {
       return NextResponse.redirect(new URL("/", req.url));
     }
@@ -57,7 +60,12 @@ export async function middleware(req: NextRequest) {
   const opsOnly = ["/branches", "/employees", "/attendance", "/payroll", "/statistics", "/ads"];
   const ownerOnly = ["/branches", "/vault"];
 
-  if (token && opsOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+  if (
+    token &&
+    opsOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`)) &&
+    pathname !== "/payroll/slip" &&
+    !pathname.startsWith("/payroll/slip/")
+  ) {
     if (role !== "SUPERADMIN" && role !== "OWNER" && role !== "MANAGER") {
       return NextResponse.redirect(new URL("/", req.url));
     }

@@ -273,9 +273,10 @@ model Payroll {
   month     Int
   taxType   PayrollTaxType @default(PRE_TAX) @map("tax_type")
   status    PayrollStatus  @default(DRAFT)
-  memo      String?
-  createdAt DateTime       @default(now()) @map("created_at")
-  updatedAt DateTime       @updatedAt @map("updated_at")
+  memo             String?
+  officialLedgerAt DateTime?      @map("official_ledger_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
 
   branch Branch        @relation(fields: [branchId], references: [id], onDelete: Cascade)
   items  PayrollItem[]
@@ -312,6 +313,13 @@ model PayrollItem {
   isHired          Boolean          @default(false) @map("is_hired")
   isRetired        Boolean          @default(false) @map("is_retired")
   itemNotes        String?          @map("item_notes")
+  incomeTax        Int              @default(0) @map("income_tax")
+  localIncomeTax   Int              @default(0) @map("local_income_tax")
+  nationalPension  Int              @default(0) @map("national_pension")
+  healthInsurance  Int              @default(0) @map("health_insurance")
+  longTermCare     Int              @default(0) @map("long_term_care")
+  employmentIns    Int              @default(0) @map("employment_ins")
+  finalPay         Int              @default(0) @map("final_pay")
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 

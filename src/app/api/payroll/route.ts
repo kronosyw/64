@@ -154,7 +154,46 @@ export async function PATCH(req: NextRequest) {
     if (!existing) return jsonError("없음", 404);
     ensureBranch(session.user.branchIds, existing.branchId);
 
+    if (body.status === PayrollStatus.PAID && !existing.officialLedgerAt && !body.markOfficialLedger) {
+      return jsonError("세무 급여대장을 저장한 뒤 지급완료 처리하세요.");
+    }
+
+    if (Array.isArray(body.officialItems)) {
+      if (existing.status !== PayrollStatus.DONE) {
+        return jsonError("작성완료 상태에서만 세무 급여대장을 입력할 수 있습니다.");
+      }
+      for (const item of body.officialItems) {
+        const itemId = Number(item.id);
+        if (!itemId) continue;
+        const row = await prisma.payrollItem.findFirst({
+          where: { id: itemId, payrollId: id },
+        });
+        if (!row) continue;
+        await prisma.payrollItem.update({
+          where: { id: itemId },
+          data: {
+            incomeTax: Number(item.incomeTax ?? 0),
+            localIncomeTax: Number(item.localIncomeTax ?? 0),
+            nationalPension: Number(item.nationalPension ?? 0),
+            healthInsurance: Number(item.healthInsurance ?? 0),
+            longTermCare: Number(item.longTermCare ?? 0),
+            employmentIns: Number(item.employmentIns ?? 0),
+            finalPay: Number(item.finalPay ?? 0),
+          },
+        });
+      }
+      if (body.markOfficialLedger) {
+        await prisma.payroll.update({
+          where: { id },
+          data: { officialLedgerAt: new Date() },
+        });
+      }
+    }
+
     if (Array.isArray(body.items)) {
+      if (existing.status !== PayrollStatus.DRAFT) {
+        return jsonError("작성중일 때만 내부 대장을 수정할 수 있습니다.");
+      }
       for (const item of body.items) {
         const itemId = Number(item.id);
         if (!itemId) continue;

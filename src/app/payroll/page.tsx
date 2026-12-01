@@ -19,6 +19,12 @@ import {
 } from "@/lib/payroll";
 import { BranchSwitcher } from "@/components/ads/BranchSwitcher";
 import { PayrollPrintSheet } from "@/components/payroll/PayrollPrintSheet";
+import {
+  OfficialLedgerTable,
+  applyOfficialPatch,
+  suggestRow,
+  type OfficialLedgerItem,
+} from "@/components/payroll/OfficialLedgerTable";
 import type { AdsBranch } from "@/lib/ads-ui";
 import {
   categoryLabel,
@@ -54,6 +60,13 @@ type PayrollItem = {
   isHired: boolean;
   isRetired: boolean;
   itemNotes: string | null;
+  incomeTax?: number;
+  localIncomeTax?: number;
+  nationalPension?: number;
+  healthInsurance?: number;
+  longTermCare?: number;
+  employmentIns?: number;
+  finalPay?: number;
 };
 type Payroll = {
   id: number;
@@ -62,10 +75,30 @@ type Payroll = {
   status: string;
   taxType: string;
   memo: string | null;
+  officialLedgerAt?: string | null;
   branch?: { name: string };
   _count?: { items: number };
   items?: PayrollItem[];
 };
+
+function itemToOfficial(item: PayrollItem): OfficialLedgerItem {
+  return {
+    id: item.id,
+    employeeName: item.employeeName,
+    employeeCategory: item.employeeCategory,
+    workDays: item.workDays,
+    offDays: item.offDays,
+    actualHours: item.actualHours,
+    totalPay: item.totalPay,
+    incomeTax: item.incomeTax ?? 0,
+    localIncomeTax: item.localIncomeTax ?? 0,
+    nationalPension: item.nationalPension ?? 0,
+    healthInsurance: item.healthInsurance ?? 0,
+    longTermCare: item.longTermCare ?? 0,
+    employmentIns: item.employmentIns ?? 0,
+    finalPay: item.finalPay ?? 0,
+  };
+}
 
 const LEDGER_WRAP = "text-[0.9rem] leading-snug";
 const LEDGER_TABLE = "payroll-ledger-table w-full min-w-[1480px] table-fixed text-[0.8125rem]";
@@ -534,6 +567,8 @@ export default function PayrollPage() {
   const [message, setMessage] = useState("");
   const [draftItems, setDraftItems] = useState<PayrollItem[] | null>(null);
   const [saving, setSaving] = useState(false);
+  const [officialItems, setOfficialItems] = useState<OfficialLedgerItem[]>([]);
+  const [savingOfficial, setSavingOfficial] = useState(false);
 
   async function init() {
     const now = new Date();
@@ -570,8 +605,10 @@ export default function PayrollPage() {
   useEffect(() => {
     if (selected?.items) {
       setDraftItems(selected.items.map(normalizePayrollItem));
+      setOfficialItems(selected.items.map(normalizePayrollItem).map(itemToOfficial));
     } else {
       setDraftItems(null);
+      setOfficialItems([]);
     }
   }, [selected]);
 
@@ -585,6 +622,36 @@ export default function PayrollPage() {
         return recalcDraftItem(next, taxType, selected.year, selected.month);
       });
     });
+  }
+
+  function patchOfficialItem(id: number, patch: Partial<OfficialLedgerItem>) {
+    setOfficialItems((rows) =>
+      rows.map((row) => (row.id === id ? applyOfficialPatch(row, patch) : row)),
+    );
+  }
+
+  async function saveOfficialLedger() {
+    if (!selected || selected.status !== "DONE") return;
+    setSavingOfficial(true);
+    setMessage("");
+    const res = await fetch("/api/payroll", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: selected.id,
+        officialItems,
+        markOfficialLedger: true,
+      }),
+    });
+    const data = await res.json();
+    setSavingOfficial(false);
+    if (data.success) {
+      setSelected(data.payroll);
+      setMessage("세무 급여대장을 저장했습니다. 직원이 내 급여에서 확인할 수 있습니다.");
+      if (branchId) loadList(branchId);
+    } else {
+      setMessage(data.message || "세무 대장 저장 실패");
+    }
   }
 
   async function saveDraftItems() {
@@ -718,6 +785,8 @@ export default function PayrollPage() {
   }, []);
 
   const isLedgerDraft = selected?.status === "DRAFT";
+  const isOfficialPhase = selected?.status === "DONE" || selected?.status === "PAID";
+  const officialEditable = selected?.status === "DONE";
   const displayItems = useMemo(() => {
     if (!selected?.items) return [];
     if (isLedgerDraft && draftItems) return draftItems;
@@ -737,7 +806,7 @@ export default function PayrollPage() {
       <div className="no-print space-y-6">
         <PageHeader
           title="급여대장"
-          description="스케줄 집계·4대보험/3.3% 계산 후 인쇄·CSV로 세무사에게 전달합니다."
+          description="작성중 → 작성완료 → 세무 급여대장 입력 → 지급완료. 인쇄·CSV로 세무사에 전달합니다."
         />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -856,9 +925,15 @@ export default function PayrollPage() {
                 작성중
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => updateStatus("DONE")}>
-                완료
+                작성완료
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => updateStatus("PAID")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => updateStatus("PAID")}
+                title={selected.officialLedgerAt ? undefined : "세무 급여대장 저장 후 지급완료"}
+              >
                 지급완료
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => downloadLedger(selected)}>
@@ -921,6 +996,39 @@ export default function PayrollPage() {
             </>
           )}
           </div>
+
+          {isOfficialPhase ? (
+            <Panel className="no-print space-y-3 print:hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-semibold text-ink">세무사무소 급여대장</h3>
+                  <p className="text-sm text-muted">
+                    작성완료 후 세무 대장 금액을 입력·저장 → 계좌이체 후 지급완료.
+                    {selected.officialLedgerAt ? (
+                      <span className="ml-1 font-medium text-ink">등록 완료</span>
+                    ) : (
+                      <span className="ml-1 text-gold">미등록</span>
+                    )}
+                  </p>
+                </div>
+                {officialEditable ? (
+                  <Button type="button" size="sm" onClick={saveOfficialLedger} disabled={savingOfficial}>
+                    {savingOfficial ? "저장 중…" : "세무 대장 저장"}
+                  </Button>
+                ) : null}
+              </div>
+              <OfficialLedgerTable
+                items={officialItems}
+                editable={officialEditable}
+                onChange={patchOfficialItem}
+                onSuggestAll={
+                  officialEditable
+                    ? () => setOfficialItems((rows) => rows.map((row) => suggestRow(row)))
+                    : undefined
+                }
+              />
+            </Panel>
+          ) : null}
 
           <div className="payroll-ledger-print-root hidden print:block">
             <div className="payroll-ledger-sheet">
