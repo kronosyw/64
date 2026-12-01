@@ -15,6 +15,7 @@ import { EmployeeCategory, PayrollTaxType } from "@prisma/client";
 import {
   calcPayrollItem,
   defaultPayBasisForCategory,
+  deriveOvertimeHours,
   isHourlyPayrollItem,
 } from "@/lib/payroll";
 import { BranchSwitcher } from "@/components/ads/BranchSwitcher";
@@ -511,7 +512,6 @@ function EditableSectionTable({
                             onChange={(e) =>
                               onChange(i.id, {
                                 actualHours: Number(e.target.value),
-                                isFullAttendance: false,
                               })
                             }
                           />
@@ -533,7 +533,6 @@ function EditableSectionTable({
                           onChange={(e) =>
                             onChange(i.id, {
                               overtimeHours: Number(e.target.value),
-                              isFullAttendance: false,
                             })
                           }
                         />
@@ -541,7 +540,10 @@ function EditableSectionTable({
                     </div>
                   </td>
                   <td className={`${LEDGER_TD} font-mono font-medium`}>
-                    {(showDisplay === "PRE_TAX" ? i.totalPay : i.netPay).toLocaleString()}
+                    <div>{(showDisplay === "PRE_TAX" ? i.totalPay : i.netPay).toLocaleString()}</div>
+                    <div className="text-[0.65rem] font-normal text-muted">
+                      기본 {i.basePay.toLocaleString()} · 연장 {i.overtimePay.toLocaleString()}
+                    </div>
                   </td>
                   <td className={`${LEDGER_TD} font-mono`}>{i.taxAmount.toLocaleString()}</td>
                   <td className={`${LEDGER_TD} text-muted no-print`}>
@@ -641,6 +643,12 @@ export default function PayrollPage() {
       return rows.map((row) => {
         if (row.id !== id) return row;
         const next = { ...row, ...patch };
+        if (patch.actualHours !== undefined || patch.workDays !== undefined) {
+          next.overtimeHours = deriveOvertimeHours(
+            Number(next.actualHours),
+            Number(next.workDays),
+          );
+        }
         return recalcDraftItem(next, taxType, selected.year, selected.month);
       });
     });

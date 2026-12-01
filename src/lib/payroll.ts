@@ -94,8 +94,16 @@ export function aggregateSchedules(schedules: Array<ScheduleHoursInput>) {
 
   actualHours = Math.round(actualHours * 100) / 100;
   breakHours = Math.round(breakHours * 100) / 100;
-  const overtimeHours = Math.max(0, Math.round((actualHours - workDays * 10) * 100) / 100);
+  const overtimeHours = deriveOvertimeHours(actualHours, workDays);
   return { actualHours, breakHours, workDays, offDays, overtimeHours };
+}
+
+/** 초과시간 = 실근무합 − (근무일 × 10), 0 미만이면 0 */
+export function deriveOvertimeHours(actualHours: number, workDays: number) {
+  const actual = Number(actualHours);
+  const days = Number(workDays);
+  if (!Number.isFinite(actual) || !Number.isFinite(days)) return 0;
+  return Math.max(0, Math.round((actual - days * 10) * 100) / 100);
 }
 
 export function resolveCategory(role: Role | string, insuranceType: string) {
