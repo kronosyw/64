@@ -18,6 +18,7 @@ import {
   isHourlyPayrollItem,
 } from "@/lib/payroll";
 import { BranchSwitcher } from "@/components/ads/BranchSwitcher";
+import { PayrollPrintSheet } from "@/components/payroll/PayrollPrintSheet";
 import type { AdsBranch } from "@/lib/ads-ui";
 import {
   categoryLabel,
@@ -922,27 +923,13 @@ export default function PayrollPage() {
           </div>
 
           <div className="payroll-ledger-print-root hidden print:block">
-            <div className="payroll-ledger-sheet space-y-1">
-              <h1 className="payroll-print-title">
-                육식사관학교 {selected.branch?.name ?? ""} {selected.month}월 인건비 현황
-              </h1>
-              <SectionTable
-                title="1. 정직원 (4대보험)"
-                tone="bg-[#e8f0fe] text-ink"
-                items={grouped.four}
-                showDisplay={taxType}
-              />
-              <SectionTable
-                title="2. 사업소득자 (3.3%)"
-                tone="bg-[#fef9c3] text-ink"
-                items={grouped.three}
-                showDisplay={taxType}
-              />
-              <SectionTable
-                title="3. 일용직"
-                tone="bg-[#ffedd5] text-ink"
-                items={grouped.daily}
-                showDisplay={taxType}
+            <div className="payroll-ledger-sheet">
+              <PayrollPrintSheet
+                branchName={selected.branch?.name ?? ""}
+                month={selected.month}
+                four={grouped.four}
+                three={grouped.three}
+                daily={grouped.daily}
               />
             </div>
           </div>

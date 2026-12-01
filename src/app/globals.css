@@ -173,50 +173,54 @@
     margin: 0 auto;
   }
 
-  body.payroll-printing .payroll-ledger-section {
-    break-inside: avoid-page;
-    page-break-inside: avoid;
-    margin-bottom: 1.5mm;
-    border: 0.35pt solid #999 !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-  }
-
-  body.payroll-printing .payroll-ledger-table {
-    min-width: 0 !important;
-    width: 100% !important;
-    font-size: 6.5pt !important;
-    line-height: 1.1 !important;
-  }
-
-  body.payroll-printing .payroll-ledger-section th,
-  body.payroll-printing .payroll-ledger-section td {
-    padding: 0.35mm 0.5mm !important;
-    font-size: 6.5pt !important;
-    overflow: visible !important;
-    white-space: nowrap;
-  }
-
-  body.payroll-printing .payroll-ledger-section .overflow-x-auto {
-    overflow: visible !important;
+  body.payroll-printing .payroll-print-form {
+    font-size: 7pt;
+    line-height: 1.2;
+    color: #000;
   }
 
   body.payroll-printing .payroll-print-title {
-    font-size: 10pt !important;
+    font-size: 11pt !important;
     font-weight: 700;
     text-align: center;
-    border-top: 0.5pt solid #000;
-    border-bottom: 0.5pt solid #000;
-    padding: 1.2mm 0;
-    margin-bottom: 1.5mm;
+    border-top: 0.6pt solid #000;
+    border-bottom: 0.6pt solid #000;
+    padding: 1.5mm 0;
+    margin: 0 0 2mm;
   }
 
-  body.payroll-printing .payroll-ledger-section > div:first-child {
-    font-size: 7pt !important;
-    padding: 0.6mm 1.2mm !important;
+  body.payroll-printing .payroll-print-section-title {
+    font-size: 7.5pt;
+    font-weight: 700;
+    margin: 1.5mm 0 0.5mm;
   }
 
-  body.payroll-printing .payroll-ledger-section .text-muted {
-    font-size: 6pt !important;
+  body.payroll-printing .payroll-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin-bottom: 1mm;
+    font-size: 6.5pt;
+  }
+
+  body.payroll-printing .payroll-print-table th,
+  body.payroll-printing .payroll-print-table td {
+    border: 0.4pt solid #000;
+    padding: 0.8mm 1mm;
+    text-align: center;
+    vertical-align: middle;
+    word-break: keep-all;
+  }
+
+  body.payroll-printing .payroll-print-table .text-right {
+    text-align: right;
+  }
+
+  body.payroll-printing .payroll-print-subtable {
+    margin-bottom: 2mm;
+  }
+
+  body.payroll-printing .payroll-print-sum td {
+    font-weight: 700;
   }
 }
