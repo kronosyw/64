@@ -5,6 +5,7 @@ import { ensureBranch, jsonError, jsonOk, parseBranchId, requireApiOps } from "@
 import {
   aggregateSchedules,
   calcPayrollItem,
+  calcTotalsFromPreTax,
   defaultPayBasisForCategory,
   isHourlyPayrollItem,
   resolveCategory,
@@ -237,6 +238,14 @@ export async function PATCH(req: NextRequest) {
           isFullAttendance,
           isPartTimeHourly,
         });
+        const manualTotalPay =
+          item.manualTotalPay === true && item.totalPay !== undefined && item.totalPay !== null;
+        const payTotals = manualTotalPay
+          ? {
+              ...calc,
+              ...calcTotalsFromPreTax(category, Number(item.totalPay), taxType),
+            }
+          : calc;
         const hireDate =
           item.hireDate !== undefined ? parseOptionalDate(item.hireDate) : undefined;
 
@@ -258,7 +267,7 @@ export async function PATCH(req: NextRequest) {
             bankName: item.bankName !== undefined ? item.bankName || null : undefined,
             accountNumber: item.accountNumber !== undefined ? item.accountNumber || null : undefined,
             accountHolder: item.accountHolder !== undefined ? item.accountHolder || null : undefined,
-            ...calc,
+            ...payTotals,
           },
         });
 

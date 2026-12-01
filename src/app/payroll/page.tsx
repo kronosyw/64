@@ -14,6 +14,7 @@ import {
 import { EmployeeCategory, PayrollTaxType } from "@prisma/client";
 import {
   calcPayrollItem,
+  calcTotalsFromPreTax,
   defaultPayBasisForCategory,
   isHourlyPayrollItem,
   payrollExtraHourlyRate,
@@ -70,6 +71,8 @@ type PayrollItem = {
   longTermCare?: number;
   employmentIns?: number;
   finalPay?: number;
+  /** 세전 수기 입력 시 자동 산출 금액 대신 유지 (클라이언트만) */
+  manualTotalPay?: boolean;
 };
 type Payroll = {
   id: number;
@@ -185,7 +188,32 @@ function recalcDraftItem(
     isFullAttendance: item.isFullAttendance,
     isPartTimeHourly,
   });
-  return { ...item, payBasis, ...calc };
+  return { ...item, payBasis, ...calc, manualTotalPay: false };
+}
+
+function applyManualPreTax(
+  item: PayrollItem,
+  totalPay: number,
+  taxType: "PRE_TAX" | "POST_TAX",
+): PayrollItem {
+  const category = item.employeeCategory as EmployeeCategory;
+  const totals = calcTotalsFromPreTax(category, totalPay, taxType as PayrollTaxType);
+  return { ...item, ...totals, manualTotalPay: true };
+}
+
+const PAYROLL_AUTO_RECALC_KEYS: (keyof PayrollItem)[] = [
+  "monthlySalary",
+  "actualHours",
+  "overtimeHours",
+  "workDays",
+  "offDays",
+  "weekMode",
+  "payBasis",
+  "isFullAttendance",
+];
+
+function patchResetsManualTotal(patch: Partial<PayrollItem>) {
+  return PAYROLL_AUTO_RECALC_KEYS.some((key) => patch[key] !== undefined);
 }
 
 function csvEscape(value: string | number | null | undefined) {
@@ -567,10 +595,28 @@ function EditableSectionTable({
                     </div>
                   </td>
                   <td className={`${LEDGER_TD} font-mono font-medium`}>
-                    <div>{(showDisplay === "PRE_TAX" ? i.totalPay : i.netPay).toLocaleString()}</div>
-                    <div className="text-[0.65rem] font-normal text-muted">
-                      기본 {i.basePay.toLocaleString()}
-                      {i.overtimePay > 0 ? ` · 추가 ${i.overtimePay.toLocaleString()}` : ""}
+                    <label className="block text-[0.65rem] font-normal text-muted">
+                      세전
+                      <TextInput
+                        type="number"
+                        className={`mt-0.5 ${LEDGER_INPUT_SALARY}`}
+                        value={i.totalPay}
+                        onChange={(e) =>
+                          onChange(i.id, {
+                            totalPay: Math.round(Number(e.target.value) || 0),
+                          })
+                        }
+                      />
+                    </label>
+                    <div className="mt-1 text-[0.65rem] font-normal text-muted">
+                      {showDisplay === "POST_TAX" ? (
+                        <span className="block">표시(세후) {i.netPay.toLocaleString()}</span>
+                      ) : null}
+                      <span>
+                        기본 {i.basePay.toLocaleString()}
+                        {i.overtimePay > 0 ? ` · 추가 ${i.overtimePay.toLocaleString()}` : ""}
+                        {i.manualTotalPay ? " · 수기" : ""}
+                      </span>
                     </div>
                   </td>
                   <td className={`${LEDGER_TD} font-mono`}>{i.taxAmount.toLocaleString()}</td>
@@ -671,7 +717,20 @@ export default function PayrollPage() {
       return rows.map((row) => {
         if (row.id !== id) return row;
         const next = { ...row, ...patch };
-        return recalcDraftItem(next, taxType, selected.year, selected.month);
+        if (patch.totalPay !== undefined) {
+          const auto = recalcDraftItem(next, taxType, selected.year, selected.month);
+          return applyManualPreTax(auto, Number(patch.totalPay), taxType);
+        }
+        if (patchResetsManualTotal(patch) || !row.manualTotalPay) {
+          return recalcDraftItem(next, taxType, selected.year, selected.month);
+        }
+        const auto = recalcDraftItem(next, taxType, selected.year, selected.month);
+        const manual = applyManualPreTax(
+          { ...auto, totalPay: row.totalPay },
+          row.totalPay,
+          taxType,
+        );
+        return manual;
       });
     });
   }
@@ -729,6 +788,8 @@ export default function PayrollPage() {
           offDays: i.offDays,
           weekMode: i.weekMode,
           isFullAttendance: i.isFullAttendance,
+          totalPay: i.totalPay,
+          manualTotalPay: Boolean(i.manualTotalPay),
         })),
       }),
     });
@@ -901,7 +962,13 @@ export default function PayrollPage() {
               setTaxType(next);
               if (selected?.status === "DRAFT" && draftItems) {
                 setDraftItems((rows) =>
-                  rows ? rows.map((row) => recalcDraftItem(row, next, selected.year, selected.month)) : rows,
+                  rows
+                    ? rows.map((row) =>
+                        row.manualTotalPay
+                          ? applyManualPreTax(row, row.totalPay, next)
+                          : recalcDraftItem(row, next, selected.year, selected.month),
+                      )
+                    : rows,
                 );
               }
             }}

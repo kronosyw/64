@@ -205,3 +205,16 @@ export function calcPayrollItem(input: {
   return { basePay, overtimePay, totalPay, taxAmount, netPay };
 }
 
+/** 세전 지급액 기준 공제·세후 (수기 세전 입력용) */
+export function calcTotalsFromPreTax(
+  category: EmployeeCategory,
+  totalPay: number,
+  taxType: PayrollTaxType,
+) {
+  const total = Math.round(Math.max(0, Number(totalPay) || 0));
+  const taxAmount =
+    category === EmployeeCategory.FULL_TIME_4INS ? calcTax4(total) : calcTax33(total);
+  const netPay = taxType === PayrollTaxType.POST_TAX ? total : total - taxAmount;
+  return { totalPay: total, taxAmount, netPay };
+}
+
