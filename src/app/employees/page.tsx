@@ -151,8 +151,12 @@ function HrFields({
           </TextSelect>
         </Field>
 
-        {form.insuranceType === "THREE_POINT_THREE" ? (
-          <Field label="급여 입력">
+        <Field label="급여 방식">
+          {form.insuranceType === "FOUR_INSURANCE" ? (
+            <p className="rounded-btn border border-line bg-paper/60 px-3 py-2 text-sm text-muted">
+              월급 (4대보험)
+            </p>
+          ) : (
             <div className="flex gap-1">
               {(
                 [
@@ -170,8 +174,8 @@ function HrFields({
                 </button>
               ))}
             </div>
-          </Field>
-        ) : null}
+          )}
+        </Field>
 
         <Field label={rateLabel}>
           <TextInput
@@ -454,9 +458,9 @@ export default function EmployeesPage() {
                           <Badge tone={e.insuranceType === "THREE_POINT_THREE" ? "gold" : "ink"}>
                             {insuranceLabel(e.insuranceType)}
                           </Badge>
-                          {e.insuranceType === "THREE_POINT_THREE" ? (
-                            <Badge tone="muted">{e.payBasis === "HOURLY" ? "시급" : "월급"}</Badge>
-                          ) : null}
+                          <Badge tone="muted">
+                            {e.insuranceType === "FOUR_INSURANCE" ? "월급" : e.payBasis === "HOURLY" ? "시급" : "월급"}
+                          </Badge>
                         </span>
                       )}
                     </td>

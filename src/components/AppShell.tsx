@@ -161,6 +161,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const titleId = useId();
   const isAds = pathname.startsWith("/ads");
+  const isPayroll = pathname.startsWith("/payroll");
+  const mainMaxWidth = isAds
+    ? "max-w-[1400px]"
+    : isPayroll
+      ? "max-w-[1680px]"
+      : "max-w-6xl";
 
   useEffect(() => {
     setMenuOpen(false);
@@ -252,7 +258,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <main className={`mx-auto w-full flex-1 px-4 py-6 ${isAds ? "max-w-[1400px]" : "max-w-6xl"}`}>
+        <main className={`mx-auto w-full flex-1 px-4 py-6 ${mainMaxWidth}`}>
           {children}
         </main>
       </div>

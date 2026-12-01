@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { EmploymentStatus, PayBasis, PayrollStatus, PayrollTaxType, Role } from "@prisma/client";
+import { EmploymentStatus, InsuranceType, PayBasis, PayrollStatus, PayrollTaxType, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ensureBranch, jsonError, jsonOk, parseBranchId, requireApiOps } from "@/lib/api";
 import {
@@ -197,12 +197,15 @@ export async function PATCH(req: NextRequest) {
           isFullAttendance,
           isPartTimeHourly,
         });
+        const hireDate =
+          item.hireDate !== undefined ? parseOptionalDate(item.hireDate) : undefined;
+
         await prisma.payrollItem.update({
           where: { id: itemId },
           data: {
             employeeName: item.employeeName !== undefined ? String(item.employeeName) : undefined,
             ssn: item.ssn !== undefined ? item.ssn || null : undefined,
-            hireDate: item.hireDate !== undefined ? parseOptionalDate(item.hireDate) : undefined,
+            hireDate,
             monthlySalary,
             payBasis,
             actualHours,
@@ -218,6 +221,33 @@ export async function PATCH(req: NextRequest) {
             ...calc,
           },
         });
+
+        if (row.employeeId && body.syncEmployees !== false) {
+          const emp = await prisma.employee.findUnique({ where: { id: row.employeeId } });
+          if (emp) {
+            const empData: {
+              ssn?: string | null;
+              hireDate?: Date | null;
+              monthlySalary?: number | null;
+              payBasis?: PayBasis;
+              workDaysPerWeek?: number;
+            } = {};
+            if (item.ssn !== undefined) empData.ssn = item.ssn ? String(item.ssn).trim() : null;
+            if (item.hireDate !== undefined) empData.hireDate = hireDate;
+            if (item.monthlySalary !== undefined) {
+              empData.monthlySalary = monthlySalary > 0 ? monthlySalary : null;
+            }
+            if (item.weekMode !== undefined) {
+              empData.workDaysPerWeek = weekMode === 6 ? 6 : 5;
+            }
+            if (item.payBasis !== undefined && emp.insuranceType !== InsuranceType.FOUR_INSURANCE) {
+              empData.payBasis = payBasis;
+            }
+            if (Object.keys(empData).length > 0) {
+              await prisma.employee.update({ where: { id: row.employeeId }, data: empData });
+            }
+          }
+        }
       }
     }
 

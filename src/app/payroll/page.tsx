@@ -58,6 +58,33 @@ type Payroll = {
   items?: PayrollItem[];
 };
 
+const LEDGER_WRAP = "text-[0.9rem] leading-snug";
+const LEDGER_TABLE = "w-full min-w-[1480px] table-fixed text-[0.8125rem]";
+const LEDGER_TH = "px-1.5 py-1.5 font-medium";
+const LEDGER_TD = "px-1.5 py-1.5 align-top";
+const LEDGER_INPUT =
+  "w-full min-w-[4.5rem] font-mono text-[0.8125rem] py-1.5 px-2 box-border";
+const LEDGER_INPUT_SSN = `${LEDGER_INPUT} min-w-[10.5rem]`;
+const LEDGER_INPUT_SALARY = `${LEDGER_INPUT} min-w-[6rem]`;
+const LEDGER_INPUT_HOURS = `${LEDGER_INPUT} min-w-[4rem]`;
+
+function LedgerColGroup() {
+  return (
+    <colgroup>
+      <col className="w-[2.5rem]" />
+      <col className="w-[6.5rem]" />
+      <col className="w-[11.5rem]" />
+      <col className="w-[8.5rem]" />
+      <col className="w-[8.5rem]" />
+      <col className="w-[7.5rem]" />
+      <col className="w-[7rem]" />
+      <col className="w-[5.5rem]" />
+      <col className="w-[5.5rem]" />
+      <col className="w-[9rem]" />
+    </colgroup>
+  );
+}
+
 function normalizePayrollItem(raw: PayrollItem): PayrollItem {
   const payBasis =
     raw.payBasis ??
@@ -182,58 +209,59 @@ function SectionTable({
 }) {
   const total = items.reduce((sum, i) => sum + (showDisplay === "PRE_TAX" ? i.totalPay : i.netPay), 0);
   return (
-    <div className="overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid">
-      <div className={`border-b border-line px-3 py-2 text-sm font-semibold ${tone}`}>{title}</div>
+    <div className={`overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid ${LEDGER_WRAP}`}>
+      <div className={`border-b border-line px-3 py-2 text-[0.8125rem] font-semibold ${tone}`}>{title}</div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] text-sm">
+        <table className={LEDGER_TABLE}>
+          <LedgerColGroup />
           <thead className="bg-paper text-left text-muted">
             <tr>
-              <th className="px-3 py-2">NO</th>
-              <th className="px-3 py-2">성함</th>
-              <th className="px-3 py-2">주민번호</th>
-              <th className="px-3 py-2">입사일</th>
-              <th className="px-3 py-2">기준급여</th>
-              <th className="px-3 py-2">근무/휴무</th>
-              <th className="px-3 py-2">시간</th>
-              <th className="px-3 py-2">{showDisplay === "PRE_TAX" ? "세전" : "세후"}</th>
-              <th className="px-3 py-2">공제</th>
-              <th className="px-3 py-2 no-print">계좌</th>
+              <th className={LEDGER_TH}>NO</th>
+              <th className={LEDGER_TH}>성함</th>
+              <th className={LEDGER_TH}>주민번호</th>
+              <th className={LEDGER_TH}>입사일</th>
+              <th className={LEDGER_TH}>기준급여</th>
+              <th className={LEDGER_TH}>근무/휴무</th>
+              <th className={LEDGER_TH}>시간</th>
+              <th className={LEDGER_TH}>{showDisplay === "PRE_TAX" ? "세전" : "세후"}</th>
+              <th className={LEDGER_TH}>공제</th>
+              <th className={`${LEDGER_TH} no-print`}>계좌</th>
             </tr>
           </thead>
           <tbody>
             {items.map((i, idx) => (
               <tr key={i.id} className="border-t border-line">
-                <td className="px-3 py-2 font-mono">{idx + 1}</td>
-                <td className="px-3 py-2 font-medium">
+                <td className={`${LEDGER_TD} font-mono`}>{idx + 1}</td>
+                <td className={`${LEDGER_TD} font-medium`}>
                   <span className="inline-flex flex-wrap items-center gap-1">
                     {i.employeeName}
                     {i.isRetired ? <Badge tone="danger">퇴사</Badge> : null}
                     {i.isHired ? <Badge tone="gold">입사</Badge> : null}
                   </span>
                 </td>
-                <td className="px-3 py-2 font-mono text-xs">{maskSsn(i.ssn)}</td>
-                <td className="px-3 py-2 font-mono text-xs">{toDateInput(i.hireDate) || "-"}</td>
-                <td className="px-3 py-2 font-mono">
-                  <span className="block text-[10px] text-muted">{payBasisLabel(i.payBasis)}</span>
+                <td className={`${LEDGER_TD} font-mono`}>{maskSsn(i.ssn)}</td>
+                <td className={`${LEDGER_TD} font-mono`}>{toDateInput(i.hireDate) || "-"}</td>
+                <td className={`${LEDGER_TD} font-mono`}>
+                  <span className="block text-[0.65rem] text-muted">{payBasisLabel(i.payBasis)}</span>
                   {(i.monthlySalary ?? 0).toLocaleString()}
                 </td>
-                <td className="px-3 py-2 font-mono text-xs">
+                <td className={`${LEDGER_TD} font-mono`}>
                   <div>
                     {i.workDays}/{i.offDays}
                   </div>
                   <div className="text-muted">주 {i.weekMode === 6 ? 6 : 5}일</div>
                 </td>
-                <td className="px-3 py-2 font-mono text-xs">
+                <td className={`${LEDGER_TD} font-mono`}>
                   {String(i.actualHours)}
                   {Number(i.overtimeHours) > 0 ? (
                     <span className="block text-muted">초과 {String(i.overtimeHours)}</span>
                   ) : null}
                 </td>
-                <td className="px-3 py-2 font-mono font-medium">
+                <td className={`${LEDGER_TD} font-mono font-medium`}>
                   {(showDisplay === "PRE_TAX" ? i.totalPay : i.netPay).toLocaleString()}
                 </td>
-                <td className="px-3 py-2 font-mono">{i.taxAmount.toLocaleString()}</td>
-                <td className="px-3 py-2 text-xs text-muted no-print">
+                <td className={`${LEDGER_TD} font-mono`}>{i.taxAmount.toLocaleString()}</td>
+                <td className={`${LEDGER_TD} text-muted no-print`}>
                   {i.bankName || i.accountNumber
                     ? `${i.bankName ?? ""} ${i.accountNumber ?? ""}`.trim()
                     : "미등록"}
@@ -249,11 +277,11 @@ function SectionTable({
             ) : null}
             {items.length ? (
               <tr className="border-t border-line bg-paper/60 font-semibold">
-                <td className="px-3 py-2" colSpan={7}>
+                <td className={LEDGER_TD} colSpan={7}>
                   합계
                 </td>
-                <td className="px-3 py-2 font-mono">{total.toLocaleString()}</td>
-                <td className="px-3 py-2 font-mono">
+                <td className={`${LEDGER_TD} font-mono`}>{total.toLocaleString()}</td>
+                <td className={`${LEDGER_TD} font-mono`}>
                   {items.reduce((s, i) => s + i.taxAmount, 0).toLocaleString()}
                 </td>
                 <td className="no-print" />
@@ -282,22 +310,23 @@ function EditableSectionTable({
   const total = items.reduce((sum, i) => sum + (showDisplay === "PRE_TAX" ? i.totalPay : i.netPay), 0);
 
   return (
-    <div className="overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid">
-      <div className={`border-b border-line px-3 py-2 text-sm font-semibold ${tone}`}>{title}</div>
+    <div className={`overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid ${LEDGER_WRAP}`}>
+      <div className={`border-b border-line px-3 py-2 text-[0.8125rem] font-semibold ${tone}`}>{title}</div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1080px] text-sm">
+        <table className={LEDGER_TABLE}>
+          <LedgerColGroup />
           <thead className="bg-paper text-left text-muted">
             <tr>
-              <th className="px-2 py-2">NO</th>
-              <th className="px-2 py-2">성함</th>
-              <th className="px-2 py-2">주민번호</th>
-              <th className="px-2 py-2">입사일</th>
-              <th className="px-2 py-2">기준급여</th>
-              <th className="px-2 py-2">근무/휴무</th>
-              <th className="px-2 py-2">시간</th>
-              <th className="px-2 py-2">{showDisplay === "PRE_TAX" ? "세전" : "세후"}</th>
-              <th className="px-2 py-2">공제</th>
-              <th className="px-2 py-2 no-print">계좌</th>
+              <th className={LEDGER_TH}>NO</th>
+              <th className={LEDGER_TH}>성함</th>
+              <th className={LEDGER_TH}>주민번호</th>
+              <th className={LEDGER_TH}>입사일</th>
+              <th className={LEDGER_TH}>기준급여</th>
+              <th className={LEDGER_TH}>근무/휴무</th>
+              <th className={LEDGER_TH}>시간</th>
+              <th className={LEDGER_TH}>{showDisplay === "PRE_TAX" ? "세전" : "세후"}</th>
+              <th className={LEDGER_TH}>공제</th>
+              <th className={`${LEDGER_TH} no-print`}>계좌</th>
             </tr>
           </thead>
           <tbody>
@@ -312,35 +341,35 @@ function EditableSectionTable({
                     : i.payBasis ?? "MONTHLY";
               return (
                 <tr key={i.id} className="border-t border-line align-top">
-                  <td className="px-2 py-2 font-mono">{idx + 1}</td>
-                  <td className="px-2 py-2 font-medium">
+                  <td className={`${LEDGER_TD} font-mono`}>{idx + 1}</td>
+                  <td className={`${LEDGER_TD} font-medium`}>
                     <span className="inline-flex flex-wrap items-center gap-1">
                       {i.employeeName}
                       {i.isRetired ? <Badge tone="danger">퇴사</Badge> : null}
                       {i.isHired ? <Badge tone="gold">입사</Badge> : null}
                     </span>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className={LEDGER_TD}>
                     <TextInput
-                      className="w-32 font-mono text-xs"
+                      className={LEDGER_INPUT_SSN}
                       value={i.ssn ?? ""}
                       onChange={(e) => onChange(i.id, { ssn: e.target.value })}
                       placeholder="000000-0000000"
                     />
                   </td>
-                  <td className="px-2 py-2">
+                  <td className={LEDGER_TD}>
                     <TextInput
                       type="date"
-                      className="w-32 font-mono text-xs"
+                      className={LEDGER_INPUT}
                       value={toDateInput(i.hireDate)}
                       onChange={(e) => onChange(i.id, { hireDate: e.target.value || null })}
                     />
                   </td>
-                  <td className="px-2 py-2">
-                    <div className="flex min-w-[7.5rem] flex-col gap-1">
+                  <td className={LEDGER_TD}>
+                    <div className="flex w-full min-w-0 flex-col gap-1">
                       {canEditPayBasis ? (
                         <TextSelect
-                          className="text-xs"
+                          className="w-full text-[0.8125rem] py-1.5"
                           value={payBasisLocked}
                           onChange={(e) =>
                             onChange(i.id, { payBasis: e.target.value as "MONTHLY" | "HOURLY" })
@@ -350,22 +379,24 @@ function EditableSectionTable({
                           <option value="HOURLY">시급</option>
                         </TextSelect>
                       ) : (
-                        <span className="text-[10px] font-medium text-muted">{payBasisLabel(payBasisLocked)}</span>
+                        <span className="text-[0.65rem] font-medium text-muted">
+                          {payBasisLabel(payBasisLocked)}
+                        </span>
                       )}
                       <TextInput
                         type="number"
-                        className="font-mono text-xs"
+                        className={LEDGER_INPUT_SALARY}
                         value={i.monthlySalary ?? 0}
                         onChange={(e) => onChange(i.id, { monthlySalary: Number(e.target.value) })}
                       />
                     </div>
                   </td>
-                  <td className="px-2 py-2">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-1">
+                  <td className={LEDGER_TD}>
+                    <div className="flex w-full min-w-0 flex-col gap-1">
+                      <div className="flex items-center gap-0.5">
                         <TextInput
                           type="number"
-                          className="w-12 font-mono text-xs"
+                          className={`${LEDGER_INPUT_HOURS} min-w-[3.25rem]`}
                           value={i.workDays}
                           onChange={(e) =>
                             onChange(i.id, { workDays: Number(e.target.value), isFullAttendance: false })
@@ -375,14 +406,14 @@ function EditableSectionTable({
                         <span className="text-muted">/</span>
                         <TextInput
                           type="number"
-                          className="w-12 font-mono text-xs"
+                          className={`${LEDGER_INPUT_HOURS} min-w-[3.25rem]`}
                           value={i.offDays}
                           onChange={(e) => onChange(i.id, { offDays: Number(e.target.value) })}
                           title="휴무"
                         />
                       </div>
                       <TextSelect
-                        className="text-xs"
+                        className="w-full text-[0.8125rem] py-1.5"
                         value={String(i.weekMode === 6 ? 6 : 5)}
                         onChange={(e) => onChange(i.id, { weekMode: Number(e.target.value) })}
                       >
@@ -391,14 +422,14 @@ function EditableSectionTable({
                       </TextSelect>
                     </div>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className={LEDGER_TD}>
                     <div className="flex flex-col gap-1">
-                      <label className="text-[10px] text-muted">
+                      <label className="text-[0.65rem] text-muted">
                         실근무
                         <TextInput
                           type="number"
                           step="0.01"
-                          className="mt-0.5 font-mono text-xs"
+                          className={`mt-0.5 ${LEDGER_INPUT_HOURS}`}
                           value={i.actualHours}
                           onChange={(e) =>
                             onChange(i.id, {
@@ -408,12 +439,12 @@ function EditableSectionTable({
                           }
                         />
                       </label>
-                      <label className="text-[10px] text-muted">
+                      <label className="text-[0.65rem] text-muted">
                         초과
                         <TextInput
                           type="number"
                           step="0.01"
-                          className="mt-0.5 font-mono text-xs"
+                          className={`mt-0.5 ${LEDGER_INPUT_HOURS}`}
                           value={i.overtimeHours}
                           onChange={(e) =>
                             onChange(i.id, {
@@ -425,11 +456,11 @@ function EditableSectionTable({
                       </label>
                     </div>
                   </td>
-                  <td className="px-2 py-2 font-mono font-medium">
+                  <td className={`${LEDGER_TD} font-mono font-medium`}>
                     {(showDisplay === "PRE_TAX" ? i.totalPay : i.netPay).toLocaleString()}
                   </td>
-                  <td className="px-2 py-2 font-mono">{i.taxAmount.toLocaleString()}</td>
-                  <td className="px-2 py-2 text-xs text-muted no-print">
+                  <td className={`${LEDGER_TD} font-mono`}>{i.taxAmount.toLocaleString()}</td>
+                  <td className={`${LEDGER_TD} text-muted no-print`}>
                     {i.bankName || i.accountNumber
                       ? `${i.bankName ?? ""} ${i.accountNumber ?? ""}`.trim()
                       : "미등록"}
@@ -446,11 +477,11 @@ function EditableSectionTable({
             ) : null}
             {items.length ? (
               <tr className="border-t border-line bg-paper/60 font-semibold">
-                <td className="px-2 py-2" colSpan={7}>
+                <td className={LEDGER_TD} colSpan={7}>
                   합계
                 </td>
-                <td className="px-2 py-2 font-mono">{total.toLocaleString()}</td>
-                <td className="px-2 py-2 font-mono">
+                <td className={`${LEDGER_TD} font-mono`}>{total.toLocaleString()}</td>
+                <td className={`${LEDGER_TD} font-mono`}>
                   {items.reduce((s, row) => s + row.taxAmount, 0).toLocaleString()}
                 </td>
                 <td className="no-print" />
@@ -531,6 +562,7 @@ export default function PayrollPage() {
       body: JSON.stringify({
         id: selected.id,
         taxType,
+        syncEmployees: true,
         items: draftItems.map((i) => ({
           id: i.id,
           ssn: i.ssn,
@@ -550,7 +582,7 @@ export default function PayrollPage() {
     setSaving(false);
     if (data.success) {
       setSelected(data.payroll);
-      setMessage("급여 항목을 저장했습니다. 세전·공제를 다시 계산했습니다.");
+      setMessage("급여대장과 직원 정보(급여·주근무일 등)를 저장했습니다.");
       if (branchId) loadList(branchId);
     } else {
       setMessage(data.message || "저장 실패");
@@ -729,7 +761,7 @@ export default function PayrollPage() {
       </div>
 
       {selected?.items ? (
-        <div className="space-y-4">
+        <div className="space-y-4 max-w-none">
           <div className="no-print flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-semibold text-ink">
@@ -738,7 +770,9 @@ export default function PayrollPage() {
               <p className="text-sm text-muted">
                 상태 {payrollStatusLabel(selected.status)}
                 {isLedgerDraft ? (
-                  <span className="ml-2 text-ink">· 항목 수정 후 저장하면 세전·공제가 재계산됩니다.</span>
+                  <span className="ml-2 text-ink">
+                    · 저장 시 세전·공제 재계산 및 직원 정보(시급/월급·주5·6일)에 반영됩니다.
+                  </span>
                 ) : null}
               </p>
             </div>
