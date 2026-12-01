@@ -67,7 +67,7 @@ type Payroll = {
 };
 
 const LEDGER_WRAP = "text-[0.9rem] leading-snug";
-const LEDGER_TABLE = "w-full min-w-[1480px] table-fixed text-[0.8125rem]";
+const LEDGER_TABLE = "payroll-ledger-table w-full min-w-[1480px] table-fixed text-[0.8125rem]";
 const LEDGER_TH = "px-1.5 py-1.5 font-medium";
 const LEDGER_TD = "px-1.5 py-1.5 align-top";
 const LEDGER_INPUT =
@@ -217,7 +217,9 @@ function SectionTable({
 }) {
   const total = items.reduce((sum, i) => sum + (showDisplay === "PRE_TAX" ? i.totalPay : i.netPay), 0);
   return (
-    <div className={`overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid ${LEDGER_WRAP}`}>
+    <div
+      className={`payroll-ledger-section overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid ${LEDGER_WRAP}`}
+    >
       <div className={`border-b border-line px-3 py-2 text-[0.8125rem] font-semibold ${tone}`}>{title}</div>
       <div className="overflow-x-auto">
         <table className={LEDGER_TABLE}>
@@ -243,8 +245,16 @@ function SectionTable({
                 <td className={`${LEDGER_TD} font-medium`}>
                   <span className="inline-flex flex-wrap items-center gap-1">
                     {i.employeeName}
-                    {i.isRetired ? <Badge tone="danger">퇴사</Badge> : null}
-                    {i.isHired ? <Badge tone="gold">입사</Badge> : null}
+                    {i.isRetired ? (
+                      <span className="no-print">
+                        <Badge tone="danger">퇴사</Badge>
+                      </span>
+                    ) : null}
+                    {i.isHired ? (
+                      <span className="no-print">
+                        <Badge tone="gold">입사</Badge>
+                      </span>
+                    ) : null}
                   </span>
                 </td>
                 <td className={`${LEDGER_TD} font-mono`}>{maskSsn(i.ssn)}</td>
@@ -318,7 +328,9 @@ function EditableSectionTable({
   const total = items.reduce((sum, i) => sum + (showDisplay === "PRE_TAX" ? i.totalPay : i.netPay), 0);
 
   return (
-    <div className={`overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid ${LEDGER_WRAP}`}>
+    <div
+      className={`payroll-ledger-section overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid ${LEDGER_WRAP}`}
+    >
       <div className={`border-b border-line px-3 py-2 text-[0.8125rem] font-semibold ${tone}`}>{title}</div>
       <div className="overflow-x-auto">
         <table className={LEDGER_TABLE}>
@@ -353,8 +365,16 @@ function EditableSectionTable({
                   <td className={`${LEDGER_TD} font-medium`}>
                     <span className="inline-flex flex-wrap items-center gap-1">
                       {i.employeeName}
-                      {i.isRetired ? <Badge tone="danger">퇴사</Badge> : null}
-                      {i.isHired ? <Badge tone="gold">입사</Badge> : null}
+                      {i.isRetired ? (
+                        <span className="no-print">
+                          <Badge tone="danger">퇴사</Badge>
+                        </span>
+                      ) : null}
+                      {i.isHired ? (
+                        <span className="no-print">
+                          <Badge tone="gold">입사</Badge>
+                        </span>
+                      ) : null}
                     </span>
                   </td>
                   <td className={LEDGER_TD}>
@@ -661,9 +681,40 @@ export default function PayrollPage() {
     setMessage("급여대장을 삭제했습니다.");
   }
 
-  function printPayroll() {
-    window.print();
+  function resetPayrollPrintStyles() {
+    document.body.classList.remove("payroll-printing");
+    const sheet = document.querySelector<HTMLElement>(".payroll-ledger-sheet");
+    if (sheet) {
+      sheet.style.transform = "";
+      sheet.style.width = "";
+      sheet.style.margin = "";
+    }
   }
+
+  function printPayroll() {
+    document.body.classList.add("payroll-printing");
+    requestAnimationFrame(() => {
+      const sheet = document.querySelector<HTMLElement>(".payroll-ledger-sheet");
+      if (sheet) {
+        const maxHeight = 1000;
+        const natural = sheet.scrollHeight;
+        if (natural > maxHeight) {
+          const scale = maxHeight / natural;
+          sheet.style.transform = `scale(${scale})`;
+          sheet.style.transformOrigin = "top center";
+          sheet.style.width = `${100 / scale}%`;
+          sheet.style.margin = "0 auto";
+        }
+      }
+      window.print();
+    });
+  }
+
+  useEffect(() => {
+    const onAfterPrint = () => resetPayrollPrintStyles();
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => window.removeEventListener("afterprint", onAfterPrint);
+  }, []);
 
   const isLedgerDraft = selected?.status === "DRAFT";
   const displayItems = useMemo(() => {
@@ -779,7 +830,7 @@ export default function PayrollPage() {
       </div>
 
       {selected?.items ? (
-        <div className="space-y-4 max-w-none">
+        <>
           <div className="no-print flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-semibold text-ink">
@@ -821,12 +872,7 @@ export default function PayrollPage() {
             </div>
           </div>
 
-          <div className="print-only mb-4 hidden print:block">
-            <h1 className="border-y border-ink py-2 text-center text-xl font-bold">
-              육식사관학교 {selected.branch?.name ?? ""} {selected.month}월 인건비 현황
-            </h1>
-          </div>
-
+          <div className="space-y-4 max-w-none print:hidden">
           {isLedgerDraft ? (
             <>
               <EditableSectionTable
@@ -873,7 +919,34 @@ export default function PayrollPage() {
               />
             </>
           )}
-        </div>
+          </div>
+
+          <div className="payroll-ledger-print-root hidden print:block">
+            <div className="payroll-ledger-sheet space-y-1">
+              <h1 className="payroll-print-title">
+                육식사관학교 {selected.branch?.name ?? ""} {selected.month}월 인건비 현황
+              </h1>
+              <SectionTable
+                title="1. 정직원 (4대보험)"
+                tone="bg-[#e8f0fe] text-ink"
+                items={grouped.four}
+                showDisplay={taxType}
+              />
+              <SectionTable
+                title="2. 사업소득자 (3.3%)"
+                tone="bg-[#fef9c3] text-ink"
+                items={grouped.three}
+                showDisplay={taxType}
+              />
+              <SectionTable
+                title="3. 일용직"
+                tone="bg-[#ffedd5] text-ink"
+                items={grouped.daily}
+                showDisplay={taxType}
+              />
+            </div>
+          </div>
+        </>
       ) : null}
     </div>
   );
