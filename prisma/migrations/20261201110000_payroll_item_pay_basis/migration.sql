@@ -1,0 +1,1 @@
+ALTER TABLE "payroll_items" ADD COLUMN IF NOT EXISTS "pay_basis" "PayBasis" NOT NULL DEFAULT 'MONTHLY';

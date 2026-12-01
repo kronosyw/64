@@ -68,6 +68,20 @@ export function resolveCategory(role: Role | string, insuranceType: string) {
   return EmployeeCategory.FULL_TIME_4INS;
 }
 
+export function defaultPayBasisForCategory(category: EmployeeCategory, empPayBasis: string) {
+  if (category === EmployeeCategory.FULL_TIME_4INS) return "MONTHLY";
+  if (category === EmployeeCategory.DAILY) return "HOURLY";
+  return empPayBasis === "HOURLY" ? "HOURLY" : "MONTHLY";
+}
+
+export function isHourlyPayrollItem(category: EmployeeCategory | string, payBasis: string) {
+  if (category === EmployeeCategory.DAILY || category === "DAILY") return true;
+  if (category === EmployeeCategory.BUSINESS_INCOME_33 || category === "BUSINESS_INCOME_33") {
+    return payBasis === "HOURLY";
+  }
+  return false;
+}
+
 export function calcPayrollItem(input: {
   category: EmployeeCategory;
   monthlySalary: number;

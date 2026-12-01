@@ -1,8 +1,15 @@
 import { NextRequest } from "next/server";
-import { EmploymentStatus, PayrollStatus, PayrollTaxType, Role } from "@prisma/client";
+import { EmploymentStatus, PayBasis, PayrollStatus, PayrollTaxType, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ensureBranch, jsonError, jsonOk, parseBranchId, requireApiOps } from "@/lib/api";
-import { aggregateSchedules, calcPayrollItem, resolveCategory } from "@/lib/payroll";
+import {
+  aggregateSchedules,
+  calcPayrollItem,
+  defaultPayBasisForCategory,
+  isHourlyPayrollItem,
+  resolveCategory,
+} from "@/lib/payroll";
+import { parseOptionalDate } from "@/lib/hr";
 
 export async function GET(req: NextRequest) {
   try {
@@ -74,8 +81,10 @@ export async function POST(req: NextRequest) {
       const empSchedules = schedules.filter((s) => s.employeeId === emp.id);
       const agg = aggregateSchedules(empSchedules);
       const category = resolveCategory(emp.role, emp.insuranceType);
-      const isPartTimeHourly = emp.payBasis === "HOURLY";
       const weekMode = emp.workDaysPerWeek === 6 ? 6 : 5;
+      const payBasisStr = defaultPayBasisForCategory(category, emp.payBasis);
+      const payBasis = payBasisStr === "HOURLY" ? PayBasis.HOURLY : PayBasis.MONTHLY;
+      const isPartTimeHourly = isHourlyPayrollItem(category, payBasisStr);
       const monthlySalary = emp.monthlySalary || 0;
       const isHired = Boolean(
         emp.hireDate &&
@@ -110,6 +119,7 @@ export async function POST(req: NextRequest) {
         accountNumber: emp.accountNumber,
         accountHolder: emp.accountHolder,
         monthlySalary,
+        payBasis,
         actualHours: agg.actualHours,
         overtimeHours: agg.overtimeHours,
         isFullAttendance,
@@ -159,12 +169,21 @@ export async function PATCH(req: NextRequest) {
         const overtimeHours =
           item.overtimeHours !== undefined ? Number(item.overtimeHours) : Number(row.overtimeHours);
         const workDays = item.workDays !== undefined ? Number(item.workDays) : row.workDays;
+        const offDays = item.offDays !== undefined ? Number(item.offDays) : row.offDays;
         const weekMode = item.weekMode !== undefined ? Number(item.weekMode) : row.weekMode;
         const isFullAttendance =
           item.isFullAttendance !== undefined ? Boolean(item.isFullAttendance) : row.isFullAttendance;
         const category = item.employeeCategory || row.employeeCategory;
         const taxType = (body.taxType as PayrollTaxType) || existing.taxType;
-        const isPartTimeHourly = Boolean(item.isPartTimeHourly);
+        let payBasis = row.payBasis;
+        if (item.payBasis !== undefined) {
+          payBasis =
+            item.payBasis === "HOURLY" || item.payBasis === PayBasis.HOURLY
+              ? PayBasis.HOURLY
+              : PayBasis.MONTHLY;
+        }
+        const payBasisStr = payBasis === PayBasis.HOURLY ? "HOURLY" : "MONTHLY";
+        const isPartTimeHourly = isHourlyPayrollItem(category, payBasisStr);
         const calc = calcPayrollItem({
           category,
           monthlySalary,
@@ -183,10 +202,13 @@ export async function PATCH(req: NextRequest) {
           data: {
             employeeName: item.employeeName !== undefined ? String(item.employeeName) : undefined,
             ssn: item.ssn !== undefined ? item.ssn || null : undefined,
+            hireDate: item.hireDate !== undefined ? parseOptionalDate(item.hireDate) : undefined,
             monthlySalary,
+            payBasis,
             actualHours,
             overtimeHours,
             workDays,
+            offDays,
             weekMode,
             isFullAttendance,
             itemNotes: item.itemNotes !== undefined ? item.itemNotes || null : undefined,

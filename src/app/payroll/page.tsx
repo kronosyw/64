@@ -11,7 +11,13 @@ import {
   TextInput,
   TextSelect,
 } from "@/components/ui";
-import { categoryLabel, maskSsn, payrollStatusLabel, toDateInput } from "@/lib/hr";
+import { EmployeeCategory, PayrollTaxType } from "@prisma/client";
+import {
+  calcPayrollItem,
+  defaultPayBasisForCategory,
+  isHourlyPayrollItem,
+} from "@/lib/payroll";
+import { categoryLabel, maskSsn, payBasisLabel, payrollStatusLabel, toDateInput } from "@/lib/hr";
 
 type Branch = { id: number; name: string };
 type PayrollItem = {
@@ -24,10 +30,13 @@ type PayrollItem = {
   accountNumber: string | null;
   accountHolder: string | null;
   monthlySalary: number | null;
+  payBasis?: "MONTHLY" | "HOURLY";
   actualHours: string | number;
   overtimeHours: string | number;
   workDays: number;
   offDays: number;
+  weekMode: number;
+  isFullAttendance: boolean;
   basePay: number;
   overtimePay: number;
   totalPay: number;
@@ -48,6 +57,51 @@ type Payroll = {
   _count?: { items: number };
   items?: PayrollItem[];
 };
+
+function normalizePayrollItem(raw: PayrollItem): PayrollItem {
+  const payBasis =
+    raw.payBasis ??
+    (defaultPayBasisForCategory(raw.employeeCategory as EmployeeCategory, "MONTHLY") as
+      | "MONTHLY"
+      | "HOURLY");
+  return {
+    ...raw,
+    payBasis,
+    actualHours: Number(raw.actualHours),
+    overtimeHours: Number(raw.overtimeHours),
+    weekMode: raw.weekMode === 6 ? 6 : 5,
+  };
+}
+
+function recalcDraftItem(
+  item: PayrollItem,
+  taxType: "PRE_TAX" | "POST_TAX",
+  year: number,
+  month: number,
+): PayrollItem {
+  const category = item.employeeCategory as EmployeeCategory;
+  const payBasis =
+    category === EmployeeCategory.FULL_TIME_4INS
+      ? "MONTHLY"
+      : category === EmployeeCategory.DAILY
+        ? "HOURLY"
+        : item.payBasis ?? "MONTHLY";
+  const isPartTimeHourly = isHourlyPayrollItem(category, payBasis);
+  const calc = calcPayrollItem({
+    category,
+    monthlySalary: Number(item.monthlySalary ?? 0),
+    actualHours: Number(item.actualHours),
+    overtimeHours: Number(item.overtimeHours),
+    workDays: item.workDays,
+    weekMode: item.weekMode === 6 ? 6 : 5,
+    year,
+    month,
+    taxType: taxType as PayrollTaxType,
+    isFullAttendance: item.isFullAttendance,
+    isPartTimeHourly,
+  });
+  return { ...item, payBasis, ...calc };
+}
 
 function csvEscape(value: string | number | null | undefined) {
   const text = value == null ? "" : String(value);
@@ -159,11 +213,22 @@ function SectionTable({
                 </td>
                 <td className="px-3 py-2 font-mono text-xs">{maskSsn(i.ssn)}</td>
                 <td className="px-3 py-2 font-mono text-xs">{toDateInput(i.hireDate) || "-"}</td>
-                <td className="px-3 py-2 font-mono">{(i.monthlySalary ?? 0).toLocaleString()}</td>
                 <td className="px-3 py-2 font-mono">
-                  {i.workDays}/{i.offDays}
+                  <span className="block text-[10px] text-muted">{payBasisLabel(i.payBasis)}</span>
+                  {(i.monthlySalary ?? 0).toLocaleString()}
                 </td>
-                <td className="px-3 py-2 font-mono">{String(i.actualHours)}</td>
+                <td className="px-3 py-2 font-mono text-xs">
+                  <div>
+                    {i.workDays}/{i.offDays}
+                  </div>
+                  <div className="text-muted">주 {i.weekMode === 6 ? 6 : 5}일</div>
+                </td>
+                <td className="px-3 py-2 font-mono text-xs">
+                  {String(i.actualHours)}
+                  {Number(i.overtimeHours) > 0 ? (
+                    <span className="block text-muted">초과 {String(i.overtimeHours)}</span>
+                  ) : null}
+                </td>
                 <td className="px-3 py-2 font-mono font-medium">
                   {(showDisplay === "PRE_TAX" ? i.totalPay : i.netPay).toLocaleString()}
                 </td>
@@ -201,6 +266,203 @@ function SectionTable({
   );
 }
 
+function EditableSectionTable({
+  title,
+  tone,
+  items,
+  showDisplay,
+  onChange,
+}: {
+  title: string;
+  tone: string;
+  items: PayrollItem[];
+  showDisplay: "PRE_TAX" | "POST_TAX";
+  onChange: (id: number, patch: Partial<PayrollItem>) => void;
+}) {
+  const total = items.reduce((sum, i) => sum + (showDisplay === "PRE_TAX" ? i.totalPay : i.netPay), 0);
+
+  return (
+    <div className="overflow-hidden rounded-panel border border-line bg-card print:break-inside-avoid">
+      <div className={`border-b border-line px-3 py-2 text-sm font-semibold ${tone}`}>{title}</div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[1080px] text-sm">
+          <thead className="bg-paper text-left text-muted">
+            <tr>
+              <th className="px-2 py-2">NO</th>
+              <th className="px-2 py-2">성함</th>
+              <th className="px-2 py-2">주민번호</th>
+              <th className="px-2 py-2">입사일</th>
+              <th className="px-2 py-2">기준급여</th>
+              <th className="px-2 py-2">근무/휴무</th>
+              <th className="px-2 py-2">시간</th>
+              <th className="px-2 py-2">{showDisplay === "PRE_TAX" ? "세전" : "세후"}</th>
+              <th className="px-2 py-2">공제</th>
+              <th className="px-2 py-2 no-print">계좌</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i, idx) => {
+              const category = i.employeeCategory as EmployeeCategory;
+              const canEditPayBasis = category === EmployeeCategory.BUSINESS_INCOME_33;
+              const payBasisLocked =
+                category === EmployeeCategory.FULL_TIME_4INS
+                  ? "MONTHLY"
+                  : category === EmployeeCategory.DAILY
+                    ? "HOURLY"
+                    : i.payBasis ?? "MONTHLY";
+              return (
+                <tr key={i.id} className="border-t border-line align-top">
+                  <td className="px-2 py-2 font-mono">{idx + 1}</td>
+                  <td className="px-2 py-2 font-medium">
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      {i.employeeName}
+                      {i.isRetired ? <Badge tone="danger">퇴사</Badge> : null}
+                      {i.isHired ? <Badge tone="gold">입사</Badge> : null}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2">
+                    <TextInput
+                      className="w-32 font-mono text-xs"
+                      value={i.ssn ?? ""}
+                      onChange={(e) => onChange(i.id, { ssn: e.target.value })}
+                      placeholder="000000-0000000"
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <TextInput
+                      type="date"
+                      className="w-32 font-mono text-xs"
+                      value={toDateInput(i.hireDate)}
+                      onChange={(e) => onChange(i.id, { hireDate: e.target.value || null })}
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <div className="flex min-w-[7.5rem] flex-col gap-1">
+                      {canEditPayBasis ? (
+                        <TextSelect
+                          className="text-xs"
+                          value={payBasisLocked}
+                          onChange={(e) =>
+                            onChange(i.id, { payBasis: e.target.value as "MONTHLY" | "HOURLY" })
+                          }
+                        >
+                          <option value="MONTHLY">월급</option>
+                          <option value="HOURLY">시급</option>
+                        </TextSelect>
+                      ) : (
+                        <span className="text-[10px] font-medium text-muted">{payBasisLabel(payBasisLocked)}</span>
+                      )}
+                      <TextInput
+                        type="number"
+                        className="font-mono text-xs"
+                        value={i.monthlySalary ?? 0}
+                        onChange={(e) => onChange(i.id, { monthlySalary: Number(e.target.value) })}
+                      />
+                    </div>
+                  </td>
+                  <td className="px-2 py-2">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-1">
+                        <TextInput
+                          type="number"
+                          className="w-12 font-mono text-xs"
+                          value={i.workDays}
+                          onChange={(e) =>
+                            onChange(i.id, { workDays: Number(e.target.value), isFullAttendance: false })
+                          }
+                          title="근무일"
+                        />
+                        <span className="text-muted">/</span>
+                        <TextInput
+                          type="number"
+                          className="w-12 font-mono text-xs"
+                          value={i.offDays}
+                          onChange={(e) => onChange(i.id, { offDays: Number(e.target.value) })}
+                          title="휴무"
+                        />
+                      </div>
+                      <TextSelect
+                        className="text-xs"
+                        value={String(i.weekMode === 6 ? 6 : 5)}
+                        onChange={(e) => onChange(i.id, { weekMode: Number(e.target.value) })}
+                      >
+                        <option value="5">주 5일</option>
+                        <option value="6">주 6일</option>
+                      </TextSelect>
+                    </div>
+                  </td>
+                  <td className="px-2 py-2">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] text-muted">
+                        실근무
+                        <TextInput
+                          type="number"
+                          step="0.01"
+                          className="mt-0.5 font-mono text-xs"
+                          value={i.actualHours}
+                          onChange={(e) =>
+                            onChange(i.id, {
+                              actualHours: Number(e.target.value),
+                              isFullAttendance: false,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="text-[10px] text-muted">
+                        초과
+                        <TextInput
+                          type="number"
+                          step="0.01"
+                          className="mt-0.5 font-mono text-xs"
+                          value={i.overtimeHours}
+                          onChange={(e) =>
+                            onChange(i.id, {
+                              overtimeHours: Number(e.target.value),
+                              isFullAttendance: false,
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                  </td>
+                  <td className="px-2 py-2 font-mono font-medium">
+                    {(showDisplay === "PRE_TAX" ? i.totalPay : i.netPay).toLocaleString()}
+                  </td>
+                  <td className="px-2 py-2 font-mono">{i.taxAmount.toLocaleString()}</td>
+                  <td className="px-2 py-2 text-xs text-muted no-print">
+                    {i.bankName || i.accountNumber
+                      ? `${i.bankName ?? ""} ${i.accountNumber ?? ""}`.trim()
+                      : "미등록"}
+                  </td>
+                </tr>
+              );
+            })}
+            {!items.length ? (
+              <tr>
+                <td colSpan={10} className="px-3 py-6 text-center text-muted">
+                  해당 인원이 없습니다.
+                </td>
+              </tr>
+            ) : null}
+            {items.length ? (
+              <tr className="border-t border-line bg-paper/60 font-semibold">
+                <td className="px-2 py-2" colSpan={7}>
+                  합계
+                </td>
+                <td className="px-2 py-2 font-mono">{total.toLocaleString()}</td>
+                <td className="px-2 py-2 font-mono">
+                  {items.reduce((s, row) => s + row.taxAmount, 0).toLocaleString()}
+                </td>
+                <td className="no-print" />
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function PayrollPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState<number | null>(null);
@@ -210,6 +472,8 @@ export default function PayrollPage() {
   const [month, setMonth] = useState(1);
   const [taxType, setTaxType] = useState<"PRE_TAX" | "POST_TAX">("PRE_TAX");
   const [message, setMessage] = useState("");
+  const [draftItems, setDraftItems] = useState<PayrollItem[] | null>(null);
+  const [saving, setSaving] = useState(false);
 
   async function init() {
     const now = new Date();
@@ -236,6 +500,62 @@ export default function PayrollPage() {
   useEffect(() => {
     if (branchId) loadList(branchId);
   }, [branchId]);
+
+  useEffect(() => {
+    if (selected?.items) {
+      setDraftItems(selected.items.map(normalizePayrollItem));
+    } else {
+      setDraftItems(null);
+    }
+  }, [selected]);
+
+  function patchDraftItem(id: number, patch: Partial<PayrollItem>) {
+    if (!selected || !draftItems) return;
+    setDraftItems((rows) => {
+      if (!rows) return rows;
+      return rows.map((row) => {
+        if (row.id !== id) return row;
+        const next = { ...row, ...patch };
+        return recalcDraftItem(next, taxType, selected.year, selected.month);
+      });
+    });
+  }
+
+  async function saveDraftItems() {
+    if (!selected || !draftItems || selected.status !== "DRAFT") return;
+    setSaving(true);
+    setMessage("");
+    const res = await fetch("/api/payroll", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: selected.id,
+        taxType,
+        items: draftItems.map((i) => ({
+          id: i.id,
+          ssn: i.ssn,
+          hireDate: toDateInput(i.hireDate) || null,
+          monthlySalary: i.monthlySalary,
+          payBasis: i.payBasis,
+          actualHours: i.actualHours,
+          overtimeHours: i.overtimeHours,
+          workDays: i.workDays,
+          offDays: i.offDays,
+          weekMode: i.weekMode,
+          isFullAttendance: i.isFullAttendance,
+        })),
+      }),
+    });
+    const data = await res.json();
+    setSaving(false);
+    if (data.success) {
+      setSelected(data.payroll);
+      setMessage("급여 항목을 저장했습니다. 세전·공제를 다시 계산했습니다.");
+      if (branchId) loadList(branchId);
+    } else {
+      setMessage(data.message || "저장 실패");
+    }
+  }
 
   async function createPayroll() {
     if (!branchId) return;
@@ -299,14 +619,20 @@ export default function PayrollPage() {
     window.print();
   }
 
+  const isLedgerDraft = selected?.status === "DRAFT";
+  const displayItems = useMemo(() => {
+    if (!selected?.items) return [];
+    if (isLedgerDraft && draftItems) return draftItems;
+    return selected.items.map(normalizePayrollItem);
+  }, [selected, draftItems, isLedgerDraft]);
+
   const grouped = useMemo(() => {
-    const items = selected?.items ?? [];
     return {
-      four: items.filter((i) => i.employeeCategory === "FULL_TIME_4INS"),
-      three: items.filter((i) => i.employeeCategory === "BUSINESS_INCOME_33"),
-      daily: items.filter((i) => i.employeeCategory === "DAILY"),
+      four: displayItems.filter((i) => i.employeeCategory === "FULL_TIME_4INS"),
+      three: displayItems.filter((i) => i.employeeCategory === "BUSINESS_INCOME_33"),
+      daily: displayItems.filter((i) => i.employeeCategory === "DAILY"),
     };
-  }, [selected]);
+  }, [displayItems]);
 
   return (
     <div className="space-y-6">
@@ -347,7 +673,15 @@ export default function PayrollPage() {
           <TextSelect
             className="w-auto"
             value={taxType}
-            onChange={(e) => setTaxType(e.target.value as "PRE_TAX" | "POST_TAX")}
+            onChange={(e) => {
+              const next = e.target.value as "PRE_TAX" | "POST_TAX";
+              setTaxType(next);
+              if (selected?.status === "DRAFT" && draftItems) {
+                setDraftItems((rows) =>
+                  rows ? rows.map((row) => recalcDraftItem(row, next, selected.year, selected.month)) : rows,
+                );
+              }
+            }}
           >
             <option value="PRE_TAX">세전</option>
             <option value="POST_TAX">세후</option>
@@ -401,9 +735,19 @@ export default function PayrollPage() {
               <h2 className="text-lg font-semibold text-ink">
                 {selected.year}년 {selected.month}월 · {selected.branch?.name ?? ""}
               </h2>
-              <p className="text-sm text-muted">상태 {payrollStatusLabel(selected.status)}</p>
+              <p className="text-sm text-muted">
+                상태 {payrollStatusLabel(selected.status)}
+                {isLedgerDraft ? (
+                  <span className="ml-2 text-ink">· 항목 수정 후 저장하면 세전·공제가 재계산됩니다.</span>
+                ) : null}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {isLedgerDraft ? (
+                <Button type="button" size="sm" onClick={saveDraftItems} disabled={saving}>
+                  {saving ? "저장 중…" : "항목 저장"}
+                </Button>
+              ) : null}
               <Button type="button" variant="ghost" size="sm" onClick={() => updateStatus("DRAFT")}>
                 작성중
               </Button>
@@ -431,24 +775,52 @@ export default function PayrollPage() {
             </h1>
           </div>
 
-          <SectionTable
-            title="1. 정직원 (4대보험)"
-            tone="bg-[#e8f0fe] text-ink"
-            items={grouped.four}
-            showDisplay={taxType}
-          />
-          <SectionTable
-            title="2. 사업소득자 (3.3%)"
-            tone="bg-[#fef9c3] text-ink"
-            items={grouped.three}
-            showDisplay={taxType}
-          />
-          <SectionTable
-            title="3. 일용직"
-            tone="bg-[#ffedd5] text-ink"
-            items={grouped.daily}
-            showDisplay={taxType}
-          />
+          {isLedgerDraft ? (
+            <>
+              <EditableSectionTable
+                title="1. 정직원 (4대보험)"
+                tone="bg-[#e8f0fe] text-ink"
+                items={grouped.four}
+                showDisplay={taxType}
+                onChange={patchDraftItem}
+              />
+              <EditableSectionTable
+                title="2. 사업소득자 (3.3%)"
+                tone="bg-[#fef9c3] text-ink"
+                items={grouped.three}
+                showDisplay={taxType}
+                onChange={patchDraftItem}
+              />
+              <EditableSectionTable
+                title="3. 일용직"
+                tone="bg-[#ffedd5] text-ink"
+                items={grouped.daily}
+                showDisplay={taxType}
+                onChange={patchDraftItem}
+              />
+            </>
+          ) : (
+            <>
+              <SectionTable
+                title="1. 정직원 (4대보험)"
+                tone="bg-[#e8f0fe] text-ink"
+                items={grouped.four}
+                showDisplay={taxType}
+              />
+              <SectionTable
+                title="2. 사업소득자 (3.3%)"
+                tone="bg-[#fef9c3] text-ink"
+                items={grouped.three}
+                showDisplay={taxType}
+              />
+              <SectionTable
+                title="3. 일용직"
+                tone="bg-[#ffedd5] text-ink"
+                items={grouped.daily}
+                showDisplay={taxType}
+              />
+            </>
+          )}
         </div>
       ) : null}
     </div>
