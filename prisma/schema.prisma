@@ -300,6 +300,7 @@ model PayrollItem {
   monthlySalary    Int?             @map("monthly_salary")
   payBasis         PayBasis         @default(MONTHLY) @map("pay_basis")
   actualHours      Decimal          @default(0) @map("actual_hours") @db.Decimal(6, 2)
+  breakHours       Decimal          @default(0) @map("break_hours") @db.Decimal(6, 2)
   isFullAttendance Boolean          @default(false) @map("is_full_attendance")
   basePay          Int              @default(0) @map("base_pay")
   overtimePay      Int              @default(0) @map("overtime_pay")

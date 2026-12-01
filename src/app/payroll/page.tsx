@@ -48,6 +48,7 @@ type PayrollItem = {
   monthlySalary: number | null;
   payBasis?: "MONTHLY" | "HOURLY";
   actualHours: string | number;
+  breakHours?: string | number;
   overtimeHours: string | number;
   workDays: number;
   offDays: number;
@@ -111,6 +112,12 @@ const LEDGER_INPUT_SSN = `${LEDGER_INPUT} min-w-[10.5rem]`;
 const LEDGER_INPUT_SALARY = `${LEDGER_INPUT} min-w-[6rem]`;
 const LEDGER_INPUT_HOURS = `${LEDGER_INPUT} min-w-[4rem]`;
 
+function formatBreakHours(value: string | number | null | undefined) {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  return String(Math.round(n * 100) / 100);
+}
+
 function LedgerColGroup() {
   return (
     <colgroup>
@@ -138,6 +145,7 @@ function normalizePayrollItem(raw: PayrollItem): PayrollItem {
     ...raw,
     payBasis,
     actualHours: Number(raw.actualHours),
+    breakHours: Number(raw.breakHours ?? 0),
     overtimeHours: Number(raw.overtimeHours),
     weekMode: raw.weekMode === 6 ? 6 : 5,
   };
@@ -305,7 +313,12 @@ function SectionTable({
                   <div className="text-muted">주 {i.weekMode === 6 ? 6 : 5}일</div>
                 </td>
                 <td className={`${LEDGER_TD} font-mono`}>
-                  {String(i.actualHours)}
+                  <div className="flex items-baseline gap-2">
+                    <span>{String(i.actualHours)}</span>
+                    <span className="text-[0.7rem] font-normal text-muted" title="스케줄 집계 휴게">
+                      휴게 {formatBreakHours(i.breakHours)}
+                    </span>
+                  </div>
                   {Number(i.overtimeHours) > 0 ? (
                     <span className="block text-muted">초과 {String(i.overtimeHours)}</span>
                   ) : null}
@@ -487,21 +500,29 @@ function EditableSectionTable({
                   </td>
                   <td className={LEDGER_TD}>
                     <div className="flex flex-col gap-1">
-                      <label className="text-[0.65rem] text-muted">
-                        실근무
-                        <TextInput
-                          type="number"
-                          step="0.01"
-                          className={`mt-0.5 ${LEDGER_INPUT_HOURS}`}
-                          value={i.actualHours}
-                          onChange={(e) =>
-                            onChange(i.id, {
-                              actualHours: Number(e.target.value),
-                              isFullAttendance: false,
-                            })
-                          }
-                        />
-                      </label>
+                      <div className="flex items-end gap-1.5">
+                        <label className="min-w-0 flex-1 text-[0.65rem] text-muted">
+                          실근무
+                          <TextInput
+                            type="number"
+                            step="0.01"
+                            className={`mt-0.5 ${LEDGER_INPUT_HOURS}`}
+                            value={i.actualHours}
+                            onChange={(e) =>
+                              onChange(i.id, {
+                                actualHours: Number(e.target.value),
+                                isFullAttendance: false,
+                              })
+                            }
+                          />
+                        </label>
+                        <span
+                          className="shrink-0 pb-1 font-mono text-[0.65rem] text-muted"
+                          title="스케줄에서 집계된 월 휴게 합계 (급여 다시 만들기 시 갱신)"
+                        >
+                          휴게 {formatBreakHours(i.breakHours)}
+                        </span>
+                      </div>
                       <label className="text-[0.65rem] text-muted">
                         초과
                         <TextInput

@@ -121,6 +121,7 @@ export async function POST(req: NextRequest) {
         monthlySalary,
         payBasis,
         actualHours: agg.actualHours,
+        breakHours: agg.breakHours,
         overtimeHours: agg.overtimeHours,
         isFullAttendance,
         isHired,

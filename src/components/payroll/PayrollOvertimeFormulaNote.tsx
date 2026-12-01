@@ -26,7 +26,10 @@ export function PayrollOvertimeFormulaNote({ className = "" }: { className?: str
           포함)
         </li>
       </ul>
-      <p className="mt-1 text-[0.7rem]">4대보험 정직원·일용직은 별도 규정. 스케줄 집계 시 평일 5시간 초과분을 초과시간으로 산출.</p>
+      <p className="mt-1 text-[0.7rem]">
+        평일 실근무 집계 시 휴게 <span className="font-mono">1시간 30분</span> 차감 (스케줄 저장값과 동일). 초과시간 =
+        실근무합 − (근무일 × 10). 4대보험 정직원·일용직은 별도 규정.
+      </p>
     </aside>
   );
 }
