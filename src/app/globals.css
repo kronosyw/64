@@ -254,4 +254,17 @@
   body.payroll-printing .payroll-print-sum td {
     font-weight: 700;
   }
+
+  body.payroll-printing .payroll-overtime-formula {
+    font-size: 5.5pt !important;
+    line-height: 1.25 !important;
+    margin-top: 1.5mm;
+    padding: 1mm 0 !important;
+    border: none !important;
+  }
+
+  body.payroll-printing .payroll-overtime-formula ul {
+    margin: 0;
+    padding-left: 3mm;
+  }
 }

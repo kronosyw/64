@@ -1,3 +1,4 @@
+import { PayrollOvertimeFormulaNote } from "@/components/payroll/PayrollOvertimeFormulaNote";
 import { shortBranchLabel } from "@/lib/ads-ui";
 import { toDateInput } from "@/lib/hr";
 
@@ -270,6 +271,8 @@ export function PayrollPrintSheet({
           </tr>
         </tbody>
       </table>
+
+      <PayrollOvertimeFormulaNote className="mt-2 border-0 bg-transparent px-0 py-1" />
     </div>
   );
 }

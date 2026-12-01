@@ -19,6 +19,7 @@ import {
 } from "@/lib/payroll";
 import { BranchSwitcher } from "@/components/ads/BranchSwitcher";
 import { PayrollPrintSheet } from "@/components/payroll/PayrollPrintSheet";
+import { PayrollOvertimeFormulaNote } from "@/components/payroll/PayrollOvertimeFormulaNote";
 import {
   OfficialLedgerTable,
   applyOfficialPatch,
@@ -1029,6 +1030,8 @@ export default function PayrollPage() {
               />
             </Panel>
           ) : null}
+
+          <PayrollOvertimeFormulaNote className="no-print print:hidden" />
 
           <div className="payroll-ledger-print-root hidden print:block">
             <div className="payroll-ledger-sheet">
