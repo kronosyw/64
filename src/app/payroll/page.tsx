@@ -119,6 +119,12 @@ function formatBreakHours(value: string | number | null | undefined) {
   return String(Math.round(n * 100) / 100);
 }
 
+/** 급여 대장 시간 입력 단위: 0.1시간 */
+function roundPayrollHoursInput(value: number) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 10) / 10;
+}
+
 function LedgerColGroup() {
   return (
     <colgroup>
@@ -145,9 +151,9 @@ function normalizePayrollItem(raw: PayrollItem): PayrollItem {
   return {
     ...raw,
     payBasis,
-    actualHours: Number(raw.actualHours),
+    actualHours: roundPayrollHoursInput(Number(raw.actualHours)),
     breakHours: Number(raw.breakHours ?? 0),
-    overtimeHours: Number(raw.overtimeHours),
+    overtimeHours: roundPayrollHoursInput(Number(raw.overtimeHours)),
     weekMode: raw.weekMode === 6 ? 6 : 5,
   };
 }
@@ -514,12 +520,12 @@ function EditableSectionTable({
                           실근무
                           <TextInput
                             type="number"
-                            step="0.01"
+                            step="0.1"
                             className={`mt-0.5 ${LEDGER_INPUT_HOURS}`}
                             value={i.actualHours}
                             onChange={(e) =>
                               onChange(i.id, {
-                                actualHours: Number(e.target.value),
+                                actualHours: roundPayrollHoursInput(Number(e.target.value)),
                               })
                             }
                           />
@@ -536,13 +542,13 @@ function EditableSectionTable({
                         {extraPayEnabled ? (
                           <TextInput
                             type="number"
-                            step="0.01"
+                            step="0.1"
                             min={0}
                             className={`mt-0.5 ${LEDGER_INPUT_HOURS}`}
                             value={i.overtimeHours}
                             onChange={(e) =>
                               onChange(i.id, {
-                                overtimeHours: Number(e.target.value),
+                                overtimeHours: roundPayrollHoursInput(Number(e.target.value)),
                               })
                             }
                           />
