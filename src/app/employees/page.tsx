@@ -2,7 +2,6 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import {
-  Badge,
   Button,
   Field,
   Message,
@@ -63,6 +62,26 @@ type FormState = {
 
 function isStaffLike(role: string) {
   return role === "STAFF" || role === "PARTTIME";
+}
+
+const EMP_TABLE = "employees-table w-full min-w-0 table-fixed text-[0.75rem] leading-snug";
+const EMP_TH = "px-1.5 py-1.5 font-medium";
+const EMP_TD = "px-1.5 py-1.5 align-middle";
+
+function EmployeeTableColGroup() {
+  return (
+    <colgroup>
+      <col className="w-[4.5rem]" />
+      <col className="w-[3.25rem]" />
+      <col className="w-[5.5rem]" />
+      <col className="w-[3rem]" />
+      <col className="w-[4.75rem]" />
+      <col className="w-[7.5rem]" />
+      <col className="w-[4.5rem]" />
+      <col className="w-[3.25rem]" />
+      <col className="w-[6.5rem]" />
+    </colgroup>
+  );
 }
 
 const emptyForm = (branchId = ""): FormState => ({
@@ -428,111 +447,145 @@ export default function EmployeesPage() {
       {message ? <Message tone="ok">{message}</Message> : null}
 
       <TableShell>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] text-sm">
+        <div className="max-w-full overflow-x-auto">
+          <table className={EMP_TABLE}>
+            <EmployeeTableColGroup />
             <thead className="bg-paper text-left text-muted">
               <tr>
-                <th className="px-3 py-2">이름</th>
-                <th className="px-3 py-2">등급</th>
-                <th className="px-3 py-2">근무형태</th>
-                <th className="px-3 py-2">주근무</th>
-                <th className="px-3 py-2">보건증</th>
-                <th className="px-3 py-2">계좌</th>
-                <th className="px-3 py-2">지점</th>
-                <th className="px-3 py-2">상태</th>
-                <th className="px-3 py-2"></th>
+                <th className={EMP_TH}>이름</th>
+                <th className={EMP_TH}>등급</th>
+                <th className={EMP_TH}>근무</th>
+                <th className={EMP_TH}>주</th>
+                <th className={EMP_TH}>보건증</th>
+                <th className={EMP_TH}>계좌</th>
+                <th className={EMP_TH}>지점</th>
+                <th className={EMP_TH}>상태</th>
+                <th className={`${EMP_TH} text-right`}>관리</th>
               </tr>
             </thead>
             <tbody>
               {employees.map((e) => {
                 const certTone = healthCertTone(e.healthCertExpire);
+                const branchLabel =
+                  e.role === "SUPERADMIN"
+                    ? "전체"
+                    : e.role === "OWNER"
+                      ? e.ownerBranches?.map((ob) => ob.branch.name).join(", ")
+                      : e.branch?.name ?? "";
                 return (
                   <tr key={e.id} className="border-t border-line">
-                    <td className="px-3 py-2 font-medium text-foreground">{e.name}</td>
-                    <td className="px-3 py-2">{e.roleLabel}</td>
-                    <td className="px-3 py-2">
+                    <td className={`${EMP_TD} truncate font-medium text-foreground`} title={e.name}>
+                      {e.name}
+                    </td>
+                    <td className={`${EMP_TD} truncate text-muted`} title={e.roleLabel}>
+                      {e.roleLabel}
+                    </td>
+                    <td className={EMP_TD}>
                       {e.role === "SUPERADMIN" || e.role === "OWNER" ? (
-                        "-"
+                        <span className="text-muted">-</span>
                       ) : (
-                        <span className="inline-flex flex-wrap gap-1">
-                          <Badge tone={e.insuranceType === "THREE_POINT_THREE" ? "gold" : "ink"}>
-                            {insuranceLabel(e.insuranceType)}
-                          </Badge>
-                          <Badge tone="muted">
-                            {e.insuranceType === "FOUR_INSURANCE" ? "월급" : e.payBasis === "HOURLY" ? "시급" : "월급"}
-                          </Badge>
+                        <span className="block truncate text-[0.7rem] leading-tight">
+                          <span className="text-ink">{insuranceLabel(e.insuranceType)}</span>
+                          <span className="text-muted">
+                            {" · "}
+                            {e.insuranceType === "FOUR_INSURANCE"
+                              ? "월급"
+                              : e.payBasis === "HOURLY"
+                                ? "시급"
+                                : "월급"}
+                          </span>
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2">
-                      {e.role === "SUPERADMIN" || e.role === "OWNER"
-                        ? "-"
-                        : `주 ${e.workDaysPerWeek ?? 5}일`}
+                    <td className={`${EMP_TD} font-mono text-center text-muted`}>
+                      {e.role === "SUPERADMIN" || e.role === "OWNER" ? "-" : e.workDaysPerWeek ?? 5}
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs">
+                    <td className={`${EMP_TD} font-mono text-[0.7rem]`}>
                       {e.healthCertExpire ? (
-                        <Badge tone={certTone}>{toDateInput(e.healthCertExpire)}</Badge>
+                        <span
+                          className={`inline-block truncate rounded px-1 py-0.5 ${
+                            certTone === "danger"
+                              ? "bg-danger/10 text-danger"
+                              : certTone === "gold"
+                                ? "bg-gold/15 text-ink"
+                                : "text-ink"
+                          }`}
+                          title={toDateInput(e.healthCertExpire)}
+                        >
+                          {toDateInput(e.healthCertExpire)}
+                        </span>
+                      ) : (
+                        <span className="text-muted">-</span>
+                      )}
+                    </td>
+                    <td className={`${EMP_TD} min-w-0 text-[0.7rem] text-muted`}>
+                      {e.bankName || e.accountNumber ? (
+                        <div className="min-w-0 truncate" title={`${e.bankName ?? ""} ${e.accountNumber ?? ""}`}>
+                          <span className="block truncate text-ink">{e.bankName ?? "-"}</span>
+                          <span className="block truncate font-mono">{e.accountNumber ?? ""}</span>
+                        </div>
                       ) : (
                         <span className="text-muted">미등록</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-xs text-muted">
-                      {e.bankName || e.accountNumber ? (
-                        <span>
-                          {e.bankName ?? ""} {e.accountNumber ?? ""}
-                        </span>
-                      ) : (
-                        "미등록"
-                      )}
+                    <td className={`${EMP_TD} truncate text-muted`} title={branchLabel}>
+                      {branchLabel || "-"}
                     </td>
-                    <td className="px-3 py-2">
-                      {e.role === "SUPERADMIN"
-                        ? "전체"
-                        : e.role === "OWNER"
-                          ? e.ownerBranches?.map((ob) => ob.branch.name).join(", ")
-                          : e.branch?.name}
-                    </td>
-                    <td className="px-3 py-2">
-                      <Badge tone={e.status === "ACTIVE" ? "ink" : "muted"}>
+                    <td className={EMP_TD}>
+                      <span
+                        className={`text-[0.7rem] font-medium ${
+                          e.status === "ACTIVE" ? "text-ink" : "text-muted"
+                        }`}
+                      >
                         {e.status === "ACTIVE" ? "활성" : "비활성"}
-                      </Badge>
+                      </span>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <Button type="button" variant="link" size="sm" onClick={() => openEdit(e)}>
-                        수정
-                      </Button>
-                      {isOwnerOrBelow(e.role) && canManageEmployeeAccount(actorRole, e.role) ? (
-                        <>
-                          {e.status === "ACTIVE" ? (
+                    <td className={`${EMP_TD} text-right`}>
+                      <div className="flex flex-col items-end gap-0.5 text-[0.7rem]">
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          className="h-auto min-h-0 px-0 py-0 text-[0.7rem]"
+                          onClick={() => openEdit(e)}
+                        >
+                          수정
+                        </Button>
+                        {isOwnerOrBelow(e.role) && canManageEmployeeAccount(actorRole, e.role) ? (
+                          <>
+                            {e.status === "ACTIVE" ? (
+                              <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                className="h-auto min-h-0 px-0 py-0 text-[0.7rem]"
+                                onClick={() => setStatus(e, "RESIGNED")}
+                              >
+                                비활성
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                className="h-auto min-h-0 px-0 py-0 text-[0.7rem]"
+                                onClick={() => setStatus(e, "ACTIVE")}
+                              >
+                                활성
+                              </Button>
+                            )}
                             <Button
                               type="button"
                               variant="link"
                               size="sm"
-                              onClick={() => setStatus(e, "RESIGNED")}
+                              className="h-auto min-h-0 px-0 py-0 text-[0.7rem] text-danger"
+                              onClick={() => removeEmployee(e)}
                             >
-                              비활성
+                              삭제
                             </Button>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="link"
-                              size="sm"
-                              onClick={() => setStatus(e, "ACTIVE")}
-                            >
-                              활성
-                            </Button>
-                          )}
-                          <Button
-                            type="button"
-                            variant="link"
-                            size="sm"
-                            className="text-danger"
-                            onClick={() => removeEmployee(e)}
-                          >
-                            삭제
-                          </Button>
-                        </>
-                      ) : null}
+                          </>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 );

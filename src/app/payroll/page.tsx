@@ -28,6 +28,10 @@ import {
   suggestRow,
   type OfficialLedgerItem,
 } from "@/components/payroll/OfficialLedgerTable";
+import {
+  PayrollTransferLedgerTable,
+  type PayrollTransferRow,
+} from "@/components/payroll/PayrollTransferLedgerTable";
 import type { AdsBranch } from "@/lib/ads-ui";
 import {
   categoryLabel,
@@ -214,6 +218,21 @@ const PAYROLL_AUTO_RECALC_KEYS: (keyof PayrollItem)[] = [
 
 function patchResetsManualTotal(patch: Partial<PayrollItem>) {
   return PAYROLL_AUTO_RECALC_KEYS.some((key) => patch[key] !== undefined);
+}
+
+function buildTransferRows(
+  items: PayrollItem[],
+  official: OfficialLedgerItem[],
+): PayrollTransferRow[] {
+  const finalById = new Map(official.map((o) => [o.id, o.finalPay]));
+  return items.map((i) => ({
+    id: i.id,
+    employeeName: i.employeeName,
+    bankName: i.bankName,
+    accountNumber: i.accountNumber,
+    accountHolder: i.accountHolder,
+    finalPay: finalById.get(i.id) ?? i.finalPay ?? 0,
+  }));
 }
 
 function csvEscape(value: string | number | null | undefined) {
@@ -667,6 +686,7 @@ export default function PayrollPage() {
   const [saving, setSaving] = useState(false);
   const [officialItems, setOfficialItems] = useState<OfficialLedgerItem[]>([]);
   const [savingOfficial, setSavingOfficial] = useState(false);
+  const [markingPaid, setMarkingPaid] = useState(false);
 
   async function init() {
     const now = new Date();
@@ -758,7 +778,7 @@ export default function PayrollPage() {
     setSavingOfficial(false);
     if (data.success) {
       setSelected(data.payroll);
-      setMessage("세무 급여대장을 저장했습니다. 직원이 내 급여에서 확인할 수 있습니다.");
+      setMessage("세무 급여대장을 저장했습니다. 하단 급여이체대장에서 이체 후 지급완료 처리하세요.");
       if (branchId) loadList(branchId);
     } else {
       setMessage(data.message || "세무 대장 저장 실패");
@@ -830,6 +850,19 @@ export default function PayrollPage() {
       setSelected(data.payroll);
       setTaxType(data.payroll.taxType || "PRE_TAX");
     }
+  }
+
+  async function markPaidFromTransfer() {
+    if (!selected?.officialLedgerAt) {
+      setMessage("세무 급여대장을 먼저 저장하세요.");
+      return;
+    }
+    if (selected.status === "PAID") return;
+    if (!confirm("계좌이체를 확인했고 급여 지급을 완료 처리할까요?")) return;
+    setMarkingPaid(true);
+    setMessage("");
+    await updateStatus("PAID");
+    setMarkingPaid(false);
   }
 
   async function updateStatus(status: string) {
@@ -914,12 +947,18 @@ export default function PayrollPage() {
     };
   }, [displayItems]);
 
+  const showTransferLedger = Boolean(selected?.officialLedgerAt) && isOfficialPhase;
+  const transferRows = useMemo(() => {
+    if (!showTransferLedger || !displayItems.length) return [];
+    return buildTransferRows(displayItems, officialItems);
+  }, [showTransferLedger, displayItems, officialItems]);
+
   return (
     <div className="space-y-6">
       <div className="no-print space-y-6">
         <PageHeader
           title="급여대장"
-          description="작성중 → 작성완료 → 세무 급여대장 입력 → 지급완료. 인쇄·CSV로 세무사에 전달합니다."
+          description="작성중 → 작성완료 → 세무 대장 저장 → 급여이체대장에서 지급완료. 인쇄·CSV로 세무사에 전달합니다."
         />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1046,15 +1085,6 @@ export default function PayrollPage() {
               <Button type="button" variant="ghost" size="sm" onClick={() => updateStatus("DONE")}>
                 작성완료
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => updateStatus("PAID")}
-                title={selected.officialLedgerAt ? undefined : "세무 급여대장 저장 후 지급완료"}
-              >
-                지급완료
-              </Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => downloadLedger(selected)}>
                 CSV
               </Button>
@@ -1122,7 +1152,7 @@ export default function PayrollPage() {
                 <div>
                   <h3 className="text-base font-semibold text-ink">세무사무소 급여대장</h3>
                   <p className="text-sm text-muted">
-                    작성완료 후 세무 대장 금액을 입력·저장 → 계좌이체 후 지급완료.
+                    작성완료 후 세무 대장 금액을 입력·저장합니다. 저장 후 하단 급여이체대장에서 이체·지급완료.
                     {selected.officialLedgerAt ? (
                       <span className="ml-1 font-medium text-ink">등록 완료</span>
                     ) : (
@@ -1145,6 +1175,23 @@ export default function PayrollPage() {
                     ? () => setOfficialItems((rows) => rows.map((row) => suggestRow(row)))
                     : undefined
                 }
+              />
+            </Panel>
+          ) : null}
+
+          {showTransferLedger ? (
+            <Panel className="no-print space-y-3 print:hidden">
+              <div>
+                <h3 className="text-base font-semibold text-ink">급여이체대장</h3>
+                <p className="text-sm text-muted">
+                  세무 대장 기준 실지급액과 등록 계좌입니다. 이체 확인 후 지급완료 처리하세요.
+                </p>
+              </div>
+              <PayrollTransferLedgerTable
+                items={transferRows}
+                paid={selected.status === "PAID"}
+                onMarkPaid={selected.status === "DONE" ? markPaidFromTransfer : undefined}
+                markingPaid={markingPaid}
               />
             </Panel>
           ) : null}
