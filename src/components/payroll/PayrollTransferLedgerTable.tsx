@@ -3,8 +3,11 @@
 import { Badge, Button } from "@/components/ui";
 
 export type PayrollTransferRow = {
-  id: number;
+  id: string | number;
   employeeName: string;
+  /** 급여 본건 외 항목명 (퇴직금 등) */
+  paymentLabel?: string | null;
+  isExtra?: boolean;
   bankName: string | null;
   accountNumber: string | null;
   accountHolder: string | null;
@@ -35,6 +38,7 @@ export function PayrollTransferLedgerTable({
           <tr>
             <th className="px-3 py-2 w-12">NO</th>
             <th className="px-3 py-2">성함</th>
+            <th className="px-3 py-2 w-24">구분</th>
             <th className="px-3 py-2 text-right">실지급액</th>
             <th className="px-3 py-2">은행</th>
             <th className="px-3 py-2 font-mono">계좌번호</th>
@@ -43,9 +47,19 @@ export function PayrollTransferLedgerTable({
         </thead>
         <tbody>
           {items.map((row, idx) => (
-            <tr key={row.id} className="border-t border-line">
+            <tr
+              key={String(row.id)}
+              className={`border-t border-line ${row.isExtra ? "bg-paper/50" : ""}`}
+            >
               <td className="px-3 py-2 font-mono text-muted">{idx + 1}</td>
-              <td className="px-3 py-2 font-medium">{row.employeeName}</td>
+              <td className="px-3 py-2 font-medium">
+                {row.isExtra ? (
+                  <span className="text-muted text-xs">↳ {row.employeeName}</span>
+                ) : (
+                  row.employeeName
+                )}
+              </td>
+              <td className="px-3 py-2 text-sm text-muted">{row.paymentLabel?.trim() || "급여"}</td>
               <td className="px-3 py-2 text-right font-mono font-semibold text-ink">
                 {(row.finalPay || 0).toLocaleString()}
               </td>
@@ -57,8 +71,8 @@ export function PayrollTransferLedgerTable({
         </tbody>
         <tfoot className="border-t border-line bg-paper/80 font-semibold">
           <tr>
-            <td className="px-3 py-2" colSpan={2}>
-              합계 ({items.length}명)
+            <td className="px-3 py-2" colSpan={3}>
+              합계 ({items.length}건)
             </td>
             <td className="px-3 py-2 text-right font-mono">{total.toLocaleString()}</td>
             <td className="px-3 py-2" colSpan={3} />

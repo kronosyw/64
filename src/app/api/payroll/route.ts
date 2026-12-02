@@ -12,6 +12,48 @@ import {
 } from "@/lib/payroll";
 import { parseOptionalDate } from "@/lib/hr";
 
+const payrollDetailInclude = {
+  items: {
+    orderBy: { sortOrder: "asc" as const },
+    include: { extraPayments: { orderBy: { sortOrder: "asc" as const } } },
+  },
+  branch: true,
+};
+
+async function syncPayrollExtraPayments(
+  payrollId: number,
+  rows: Array<{ id?: number | string; payrollItemId: number; label: string; amount: number }>,
+  deletedIds: number[],
+) {
+  if (deletedIds.length) {
+    await prisma.payrollExtraPayment.deleteMany({
+      where: { id: { in: deletedIds }, payrollItem: { payrollId } },
+    });
+  }
+  let order = 0;
+  for (const ep of rows) {
+    const payrollItemId = Number(ep.payrollItemId);
+    if (!payrollItemId) continue;
+    const item = await prisma.payrollItem.findFirst({
+      where: { id: payrollItemId, payrollId },
+    });
+    if (!item) continue;
+    const label = String(ep.label || "기타").trim() || "기타";
+    const amount = Math.round(Number(ep.amount) || 0);
+    const rowId = typeof ep.id === "number" ? ep.id : Number(ep.id);
+    if (Number.isFinite(rowId) && rowId > 0) {
+      await prisma.payrollExtraPayment.updateMany({
+        where: { id: rowId, payrollItemId },
+        data: { label, amount, sortOrder: order++ },
+      });
+    } else {
+      await prisma.payrollExtraPayment.create({
+        data: { payrollItemId, label, amount, sortOrder: order++ },
+      });
+    }
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
     const session = await requireApiOps();
@@ -22,7 +64,7 @@ export async function GET(req: NextRequest) {
     if (id) {
       const payroll = await prisma.payroll.findUnique({
         where: { id: Number(id) },
-        include: { items: { orderBy: { sortOrder: "asc" } }, branch: true },
+        include: payrollDetailInclude,
       });
       if (!payroll || !session.user.branchIds.includes(payroll.branchId)) {
         return jsonError("없음", 404);
@@ -138,7 +180,7 @@ export async function POST(req: NextRequest) {
 
     const full = await prisma.payroll.findUnique({
       where: { id: payroll.id },
-      include: { items: { orderBy: { sortOrder: "asc" } }, branch: true },
+      include: payrollDetailInclude,
     });
     return jsonOk({ payroll: full });
   } catch (e) {
@@ -300,6 +342,18 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
+    if (body.saveExtraPayments) {
+      if (existing.status === PayrollStatus.PAID) {
+        return jsonError("지급완료 후에는 추가 지급을 수정할 수 없습니다.");
+      }
+      if (Array.isArray(body.extraPayments)) {
+        const deletedIds = (Array.isArray(body.deletedExtraIds) ? body.deletedExtraIds : []).map(
+          Number,
+        ).filter((n: number) => n > 0);
+        await syncPayrollExtraPayments(id, body.extraPayments, deletedIds);
+      }
+    }
+
     const payroll = await prisma.payroll.update({
       where: { id },
       data: {
@@ -307,7 +361,7 @@ export async function PATCH(req: NextRequest) {
         memo: body.memo !== undefined ? body.memo : undefined,
         taxType: body.taxType || undefined,
       },
-      include: { items: { orderBy: { sortOrder: "asc" } }, branch: true },
+      include: payrollDetailInclude,
     });
     return jsonOk({ payroll });
   } catch (e) {

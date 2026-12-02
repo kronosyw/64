@@ -29,6 +29,10 @@ import {
   type OfficialLedgerItem,
 } from "@/components/payroll/OfficialLedgerTable";
 import {
+  PayrollExtraPaymentsPanel,
+  type ExtraPaymentDraft,
+} from "@/components/payroll/PayrollExtraPaymentsPanel";
+import {
   PayrollTransferLedgerTable,
   type PayrollTransferRow,
 } from "@/components/payroll/PayrollTransferLedgerTable";
@@ -77,6 +81,13 @@ type PayrollItem = {
   finalPay?: number;
   /** 세전 수기 입력 시 자동 산출 금액 대신 유지 (클라이언트만) */
   manualTotalPay?: boolean;
+  extraPayments?: Array<{
+    id: number;
+    payrollItemId: number;
+    label: string;
+    amount: number;
+    sortOrder?: number;
+  }>;
 };
 type Payroll = {
   id: number;
@@ -220,19 +231,57 @@ function patchResetsManualTotal(patch: Partial<PayrollItem>) {
   return PAYROLL_AUTO_RECALC_KEYS.some((key) => patch[key] !== undefined);
 }
 
+function flattenExtraPayments(items: PayrollItem[]): ExtraPaymentDraft[] {
+  return items.flatMap((i) =>
+    (i.extraPayments ?? []).map((e) => ({
+      id: e.id,
+      payrollItemId: i.id,
+      employeeName: i.employeeName,
+      label: e.label,
+      amount: e.amount,
+    })),
+  );
+}
+
 function buildTransferRows(
   items: PayrollItem[],
   official: OfficialLedgerItem[],
+  extras: ExtraPaymentDraft[],
 ): PayrollTransferRow[] {
   const finalById = new Map(official.map((o) => [o.id, o.finalPay]));
-  return items.map((i) => ({
-    id: i.id,
-    employeeName: i.employeeName,
-    bankName: i.bankName,
-    accountNumber: i.accountNumber,
-    accountHolder: i.accountHolder,
-    finalPay: finalById.get(i.id) ?? i.finalPay ?? 0,
-  }));
+  const extrasByItem = new Map<number, ExtraPaymentDraft[]>();
+  for (const ep of extras) {
+    const list = extrasByItem.get(ep.payrollItemId) ?? [];
+    list.push(ep);
+    extrasByItem.set(ep.payrollItemId, list);
+  }
+
+  const rows: PayrollTransferRow[] = [];
+  for (const i of items) {
+    rows.push({
+      id: `salary-${i.id}`,
+      employeeName: i.employeeName,
+      paymentLabel: "급여",
+      isExtra: false,
+      bankName: i.bankName,
+      accountNumber: i.accountNumber,
+      accountHolder: i.accountHolder,
+      finalPay: finalById.get(i.id) ?? i.finalPay ?? 0,
+    });
+    for (const ep of extrasByItem.get(i.id) ?? []) {
+      rows.push({
+        id: `extra-${ep.id}`,
+        employeeName: i.employeeName,
+        paymentLabel: ep.label,
+        isExtra: true,
+        bankName: i.bankName,
+        accountNumber: i.accountNumber,
+        accountHolder: i.accountHolder,
+        finalPay: ep.amount,
+      });
+    }
+  }
+  return rows;
 }
 
 function csvEscape(value: string | number | null | undefined) {
@@ -687,6 +736,9 @@ export default function PayrollPage() {
   const [officialItems, setOfficialItems] = useState<OfficialLedgerItem[]>([]);
   const [savingOfficial, setSavingOfficial] = useState(false);
   const [markingPaid, setMarkingPaid] = useState(false);
+  const [extraPaymentRows, setExtraPaymentRows] = useState<ExtraPaymentDraft[]>([]);
+  const [deletedExtraIds, setDeletedExtraIds] = useState<number[]>([]);
+  const [savingExtras, setSavingExtras] = useState(false);
 
   async function init() {
     const now = new Date();
@@ -722,11 +774,16 @@ export default function PayrollPage() {
 
   useEffect(() => {
     if (selected?.items) {
-      setDraftItems(selected.items.map(normalizePayrollItem));
-      setOfficialItems(selected.items.map(normalizePayrollItem).map(itemToOfficial));
+      const normalized = selected.items.map(normalizePayrollItem);
+      setDraftItems(normalized);
+      setOfficialItems(normalized.map(itemToOfficial));
+      setExtraPaymentRows(flattenExtraPayments(normalized));
+      setDeletedExtraIds([]);
     } else {
       setDraftItems(null);
       setOfficialItems([]);
+      setExtraPaymentRows([]);
+      setDeletedExtraIds([]);
     }
   }, [selected]);
 
@@ -782,6 +839,64 @@ export default function PayrollPage() {
       if (branchId) loadList(branchId);
     } else {
       setMessage(data.message || "세무 대장 저장 실패");
+    }
+  }
+
+  function patchExtraPayment(id: number | string, patch: Partial<Pick<ExtraPaymentDraft, "label" | "amount">>) {
+    setExtraPaymentRows((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, ...patch } : row)),
+    );
+  }
+
+  function addExtraPayment(payrollItemId: number) {
+    const source = draftItems ?? selected?.items?.map(normalizePayrollItem) ?? [];
+    const emp = source.find((i) => i.id === payrollItemId);
+    setExtraPaymentRows((rows) => [
+      ...rows,
+      {
+        id: `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        payrollItemId,
+        employeeName: emp?.employeeName ?? "",
+        label: "퇴직금",
+        amount: 0,
+      },
+    ]);
+  }
+
+  function removeExtraPayment(id: number | string) {
+    if (typeof id === "number" && id > 0) {
+      setDeletedExtraIds((ids) => [...ids, id]);
+    }
+    setExtraPaymentRows((rows) => rows.filter((row) => row.id !== id));
+  }
+
+  async function saveExtraPayments() {
+    if (!selected || selected.status === "PAID") return;
+    setSavingExtras(true);
+    setMessage("");
+    const res = await fetch("/api/payroll", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: selected.id,
+        saveExtraPayments: true,
+        extraPayments: extraPaymentRows.map((row) => ({
+          id: typeof row.id === "number" ? row.id : undefined,
+          payrollItemId: row.payrollItemId,
+          label: row.label,
+          amount: row.amount,
+        })),
+        deletedExtraIds,
+      }),
+    });
+    const data = await res.json();
+    setSavingExtras(false);
+    if (data.success) {
+      setSelected(data.payroll);
+      setMessage("추가 지급(퇴직금 등)을 저장했습니다. 이체대장에 반영됩니다.");
+      if (branchId) loadList(branchId);
+    } else {
+      setMessage(data.message || "추가 지급 저장 실패");
     }
   }
 
@@ -950,15 +1065,21 @@ export default function PayrollPage() {
   const showTransferLedger = Boolean(selected?.officialLedgerAt) && isOfficialPhase;
   const transferRows = useMemo(() => {
     if (!showTransferLedger || !displayItems.length) return [];
-    return buildTransferRows(displayItems, officialItems);
-  }, [showTransferLedger, displayItems, officialItems]);
+    return buildTransferRows(displayItems, officialItems, extraPaymentRows);
+  }, [showTransferLedger, displayItems, officialItems, extraPaymentRows]);
+
+  const extraEditable = Boolean(selected && selected.status !== "PAID");
+  const extraPanelEmployees = useMemo(
+    () => displayItems.map((i) => ({ id: i.id, employeeName: i.employeeName })),
+    [displayItems],
+  );
 
   return (
     <div className="space-y-6">
       <div className="no-print space-y-6">
         <PageHeader
           title="급여대장"
-          description="작성중 → 작성완료 → 세무 대장 저장 → 급여이체대장에서 지급완료. 인쇄·CSV로 세무사에 전달합니다."
+          description="작성중 → 작성완료 → 추가 지급(퇴직금 등) → 세무 대장 저장 → 이체대장에서 지급완료."
         />
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1145,6 +1266,22 @@ export default function PayrollPage() {
             </>
           )}
           </div>
+
+          {selected?.items?.length ? (
+            <Panel className="no-print space-y-3 print:hidden">
+              <h3 className="text-base font-semibold text-ink">추가 지급 (퇴직금 등)</h3>
+              <PayrollExtraPaymentsPanel
+                items={extraPanelEmployees}
+                rows={extraPaymentRows}
+                editable={extraEditable}
+                onChange={patchExtraPayment}
+                onAdd={addExtraPayment}
+                onRemove={removeExtraPayment}
+                onSave={extraEditable ? saveExtraPayments : undefined}
+                saving={savingExtras}
+              />
+            </Panel>
+          ) : null}
 
           {isOfficialPhase ? (
             <Panel className="no-print space-y-3 print:hidden">

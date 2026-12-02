@@ -324,11 +324,29 @@ model PayrollItem {
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
-  payroll  Payroll   @relation(fields: [payrollId], references: [id], onDelete: Cascade)
-  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  payroll       Payroll                @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+  employee      Employee?              @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  extraPayments PayrollExtraPayment[]
 
   @@index([payrollId])
   @@map("payroll_items")
+}
+
+/** 급여 외 추가 지급 (퇴직금 등) — 이체대장 별도 행 */
+model PayrollExtraPayment {
+  id            Int      @id @default(autoincrement())
+  payrollItemId Int      @map("payroll_item_id")
+  label         String
+  amount        Int      @default(0)
+  sortOrder     Int      @default(0) @map("sort_order")
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  payrollItem PayrollItem @relation(fields: [payrollItemId], references: [id], onDelete: Cascade)
+
+  @@index([payrollItemId])
+  @@map("payroll_extra_payments")
 }
 
 model AdPlatform {
