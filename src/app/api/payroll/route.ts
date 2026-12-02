@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ensureBranch, jsonError, jsonOk, parseBranchId, requireApiOps } from "@/lib/api";
 import {
   aggregateSchedules,
+  buildPayrollItemFromEmployee,
   calcPayrollItem,
   calcTotalsFromPreTax,
   defaultPayBasisForCategory,
@@ -120,61 +121,17 @@ export async function POST(req: NextRequest) {
 
     await prisma.payrollItem.deleteMany({ where: { payrollId: payroll.id } });
 
-    const items = employees.map((emp, idx) => {
-      const empSchedules = schedules.filter((s) => s.employeeId === emp.id);
-      const agg = aggregateSchedules(empSchedules);
-      const category = resolveCategory(emp.role, emp.insuranceType);
-      const weekMode = emp.workDaysPerWeek === 6 ? 6 : 5;
-      const payBasisStr = defaultPayBasisForCategory(category, emp.payBasis);
-      const payBasis = payBasisStr === "HOURLY" ? PayBasis.HOURLY : PayBasis.MONTHLY;
-      const isPartTimeHourly = isHourlyPayrollItem(category, payBasisStr);
-      const monthlySalary = emp.monthlySalary || 0;
-      const isHired = Boolean(
-        emp.hireDate &&
-          emp.hireDate.getUTCFullYear() === year &&
-          emp.hireDate.getUTCMonth() + 1 === month,
-      );
-      const isRetired = emp.status !== EmploymentStatus.ACTIVE;
-      const isFullAttendance = agg.workDays > 0 && !isHired && !isRetired;
-      const calc = calcPayrollItem({
-        category,
-        monthlySalary,
-        actualHours: agg.actualHours,
-        overtimeHours: agg.overtimeHours,
-        workDays: agg.workDays,
-        weekMode,
+    const items = employees.map((emp, idx) =>
+      buildPayrollItemFromEmployee({
+        payrollId: payroll.id,
+        sortOrder: idx,
+        emp,
+        schedules: schedules.filter((s) => s.employeeId === emp.id),
         year,
         month,
         taxType,
-        isFullAttendance,
-        isPartTimeHourly,
-      });
-
-      return {
-        payrollId: payroll.id,
-        employeeId: emp.id,
-        sortOrder: idx,
-        employeeCategory: category,
-        employeeName: emp.name,
-        ssn: emp.ssn,
-        hireDate: emp.hireDate,
-        bankName: emp.bankName,
-        accountNumber: emp.accountNumber,
-        accountHolder: emp.accountHolder,
-        monthlySalary,
-        payBasis,
-        actualHours: agg.actualHours,
-        breakHours: agg.breakHours,
-        overtimeHours: agg.overtimeHours,
-        isFullAttendance,
-        isHired,
-        isRetired,
-        workDays: agg.workDays,
-        offDays: agg.offDays,
-        weekMode,
-        ...calc,
-      };
-    });
+      }),
+    );
 
     if (items.length) await prisma.payrollItem.createMany({ data: items });
 
@@ -338,6 +295,64 @@ export async function PATCH(req: NextRequest) {
               await prisma.employee.update({ where: { id: row.employeeId }, data: empData });
             }
           }
+        }
+      }
+    }
+
+    if (Array.isArray(body.addEmployeeIds) && body.addEmployeeIds.length) {
+      if (existing.status !== PayrollStatus.DRAFT) {
+        return jsonError("작성중일 때만 인원을 추가할 수 있습니다.");
+      }
+      const payrollId = id;
+      const branchId = existing.branchId;
+      const year = existing.year;
+      const month = existing.month;
+      const taxType = (body.taxType as PayrollTaxType) || existing.taxType;
+      const start = new Date(Date.UTC(year, month - 1, 1));
+      const end = new Date(Date.UTC(year, month, 0));
+      const schedules = await prisma.schedule.findMany({
+        where: { branchId, workDate: { gte: start, lte: end } },
+      });
+      const existingItems = await prisma.payrollItem.findMany({
+        where: { payrollId },
+        select: { employeeId: true },
+      });
+      const onLedger = new Set(
+        existingItems.map((row) => row.employeeId).filter((v): v is number => v != null),
+      );
+      const wantIds: number[] = [];
+      const seen = new Set<number>();
+      for (const raw of body.addEmployeeIds as unknown[]) {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n <= 0 || onLedger.has(n) || seen.has(n)) continue;
+        seen.add(n);
+        wantIds.push(n);
+      }
+      if (wantIds.length) {
+        const employees = await prisma.employee.findMany({
+          where: {
+            id: { in: wantIds },
+            branchId,
+            role: { in: [Role.MANAGER, Role.STAFF, Role.PARTTIME] },
+          },
+        });
+        const maxSort = await prisma.payrollItem.aggregate({
+          where: { payrollId },
+          _max: { sortOrder: true },
+        });
+        let sortOrder = (maxSort._max.sortOrder ?? -1) + 1;
+        for (const emp of employees) {
+          await prisma.payrollItem.create({
+            data: buildPayrollItemFromEmployee({
+              payrollId,
+              sortOrder: sortOrder++,
+              emp,
+              schedules: schedules.filter((s) => s.employeeId === emp.id),
+              year,
+              month,
+              taxType,
+            }),
+          });
         }
       }
     }

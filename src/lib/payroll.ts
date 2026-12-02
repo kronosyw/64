@@ -1,4 +1,4 @@
-import { EmployeeCategory, PayrollTaxType, Role } from "@prisma/client";
+import { EmployeeCategory, EmploymentStatus, PayBasis, PayrollTaxType, Role } from "@prisma/client";
 import { hoursBetween, netWorkHours } from "@/lib/schedule-hours";
 
 /** 평일(월~금) 스케줄 보드 기본 휴게 — 급여 집계 시 start/end만 있을 때 적용 */
@@ -206,6 +206,87 @@ export function calcPayrollItem(input: {
 }
 
 /** 세전 지급액 기준 공제·세후 (수기 세전 입력용) */
+export type EmpForPayroll = {
+  id: number;
+  name: string;
+  role: Role | string;
+  insuranceType: string;
+  payBasis: PayBasis | string;
+  ssn: string | null;
+  hireDate: Date | null;
+  bankName: string | null;
+  accountNumber: string | null;
+  accountHolder: string | null;
+  monthlySalary: number | null;
+  workDaysPerWeek: number;
+  status: EmploymentStatus | string;
+};
+
+/** 직원 마스터 + 해당 월 스케줄 → payroll_items 생성 데이터 */
+export function buildPayrollItemFromEmployee(input: {
+  payrollId: number;
+  sortOrder: number;
+  emp: EmpForPayroll;
+  schedules: ScheduleHoursInput[];
+  year: number;
+  month: number;
+  taxType: PayrollTaxType;
+}) {
+  const { payrollId, sortOrder, emp, schedules, year, month, taxType } = input;
+  const agg = aggregateSchedules(schedules);
+  const category = resolveCategory(emp.role, emp.insuranceType);
+  const weekMode = emp.workDaysPerWeek === 6 ? 6 : 5;
+  const payBasisStr = defaultPayBasisForCategory(category, String(emp.payBasis));
+  const payBasis = payBasisStr === "HOURLY" ? PayBasis.HOURLY : PayBasis.MONTHLY;
+  const isPartTimeHourly = isHourlyPayrollItem(category, payBasisStr);
+  const monthlySalary = emp.monthlySalary || 0;
+  const isHired = Boolean(
+    emp.hireDate &&
+      emp.hireDate.getUTCFullYear() === year &&
+      emp.hireDate.getUTCMonth() + 1 === month,
+  );
+  const isRetired = emp.status !== EmploymentStatus.ACTIVE;
+  const isFullAttendance = agg.workDays > 0 && !isHired && !isRetired;
+  const calc = calcPayrollItem({
+    category,
+    monthlySalary,
+    actualHours: agg.actualHours,
+    overtimeHours: agg.overtimeHours,
+    workDays: agg.workDays,
+    weekMode,
+    year,
+    month,
+    taxType,
+    isFullAttendance,
+    isPartTimeHourly,
+  });
+
+  return {
+    payrollId,
+    employeeId: emp.id,
+    sortOrder,
+    employeeCategory: category,
+    employeeName: emp.name,
+    ssn: emp.ssn,
+    hireDate: emp.hireDate,
+    bankName: emp.bankName,
+    accountNumber: emp.accountNumber,
+    accountHolder: emp.accountHolder,
+    monthlySalary,
+    payBasis,
+    actualHours: agg.actualHours,
+    breakHours: agg.breakHours,
+    overtimeHours: agg.overtimeHours,
+    isFullAttendance,
+    isHired,
+    isRetired,
+    workDays: agg.workDays,
+    offDays: agg.offDays,
+    weekMode,
+    ...calc,
+  };
+}
+
 export function calcTotalsFromPreTax(
   category: EmployeeCategory,
   totalPay: number,

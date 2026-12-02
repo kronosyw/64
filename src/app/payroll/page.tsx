@@ -33,6 +33,10 @@ import {
   type ExtraPaymentDraft,
 } from "@/components/payroll/PayrollExtraPaymentsPanel";
 import {
+  PayrollManualAddPanel,
+  type PayrollPickEmployee,
+} from "@/components/payroll/PayrollManualAddPanel";
+import {
   PayrollTransferLedgerTable,
   type PayrollTransferRow,
 } from "@/components/payroll/PayrollTransferLedgerTable";
@@ -48,6 +52,7 @@ import {
 
 type PayrollItem = {
   id: number;
+  employeeId?: number | null;
   employeeName: string;
   employeeCategory: string;
   ssn: string | null;
@@ -97,7 +102,8 @@ type Payroll = {
   taxType: string;
   memo: string | null;
   officialLedgerAt?: string | null;
-  branch?: { name: string };
+  branch?: { id: number; name: string };
+  branchId?: number;
   _count?: { items: number };
   items?: PayrollItem[];
 };
@@ -739,6 +745,8 @@ export default function PayrollPage() {
   const [extraPaymentRows, setExtraPaymentRows] = useState<ExtraPaymentDraft[]>([]);
   const [deletedExtraIds, setDeletedExtraIds] = useState<number[]>([]);
   const [savingExtras, setSavingExtras] = useState(false);
+  const [branchEmployees, setBranchEmployees] = useState<PayrollPickEmployee[]>([]);
+  const [addingEmployees, setAddingEmployees] = useState(false);
 
   async function init() {
     const now = new Date();
@@ -771,6 +779,32 @@ export default function PayrollPage() {
   useEffect(() => {
     if (branchId) loadList(branchId);
   }, [branchId]);
+
+  useEffect(() => {
+    if (!selected || selected.status !== "DRAFT") {
+      setBranchEmployees([]);
+      return;
+    }
+    const bid = selected.branch?.id ?? selected.branchId ?? branchId;
+    if (!bid) return;
+    (async () => {
+      const res = await fetch(`/api/employees?branchId=${bid}`);
+      const data = await res.json();
+      if (data.success) {
+        setBranchEmployees(
+          data.employees.map((e: PayrollPickEmployee) => ({
+            id: e.id,
+            name: e.name,
+            role: e.role,
+            roleLabel: e.roleLabel,
+            insuranceType: e.insuranceType,
+            payBasis: e.payBasis === "HOURLY" ? "HOURLY" : "MONTHLY",
+            status: e.status,
+          })),
+        );
+      }
+    })();
+  }, [selected, branchId]);
 
   useEffect(() => {
     if (selected?.items) {
@@ -899,6 +933,38 @@ export default function PayrollPage() {
       setMessage(data.message || "추가 지급 저장 실패");
     }
   }
+
+  async function addEmployeesToPayroll(employeeIds: number[]) {
+    if (!selected || selected.status !== "DRAFT" || !employeeIds.length) return;
+    setAddingEmployees(true);
+    setMessage("");
+    const res = await fetch("/api/payroll", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: selected.id,
+        taxType,
+        addEmployeeIds: employeeIds,
+      }),
+    });
+    const data = await res.json();
+    setAddingEmployees(false);
+    if (data.success) {
+      setSelected(data.payroll);
+      setMessage(`${employeeIds.length}명을 급여대장에 추가했습니다.`);
+      if (branchId) loadList(branchId);
+    } else {
+      setMessage(data.message || "인원 추가 실패");
+    }
+  }
+
+  const ledgerEmployeeIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const row of draftItems ?? []) {
+      if (row.employeeId) ids.add(row.employeeId);
+    }
+    return ids;
+  }, [draftItems]);
 
   async function saveDraftItems() {
     if (!selected || !draftItems || selected.status !== "DRAFT") return;
@@ -1221,6 +1287,15 @@ export default function PayrollPage() {
           <div className="space-y-4 max-w-none print:hidden">
           {isLedgerDraft ? (
             <>
+              <Panel className="no-print space-y-2">
+                <h3 className="text-base font-semibold text-ink">인원 수기 추가</h3>
+                <PayrollManualAddPanel
+                  employees={branchEmployees}
+                  onLedgerEmployeeIds={ledgerEmployeeIds}
+                  onAdd={addEmployeesToPayroll}
+                  adding={addingEmployees}
+                />
+              </Panel>
               <EditableSectionTable
                 title="1. 정직원 (4대보험)"
                 tone="bg-[#e8f0fe] text-ink"
