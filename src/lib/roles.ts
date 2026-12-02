@@ -52,6 +52,11 @@ export function isOwnerLevel(role: string) {
   return role === "OWNER" || role === "SUPERADMIN";
 }
 
+/** 급여대장 수기 추가 시 전사 직원·사장 목록 (최고관리자·사장) */
+export function canPickPayrollEmployeesWide(actorRole: string) {
+  return actorRole === "SUPERADMIN" || actorRole === "OWNER";
+}
+
 export function isManagerOrOwner(role: string) {
   return role === "SUPERADMIN" || role === "OWNER" || role === "MANAGER";
 }

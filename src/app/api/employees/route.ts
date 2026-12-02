@@ -5,12 +5,42 @@ import { jsonError, jsonOk, requireApiOps } from "@/lib/api";
 import { createEmployeeAccount, employeeListWhere, needsStaffLogin, staffLoginId } from "@/lib/employees";
 import { parseOptionalDate } from "@/lib/hr";
 import { canManageEmployeeAccount, roleLabel } from "@/lib/roles";
+import { payrollEmployeePickWhere } from "@/lib/payroll-employees";
 
 export async function GET(req: NextRequest) {
   try {
     const session = await requireApiOps();
     const actorId = Number(session.user.id);
     const branchId = req.nextUrl.searchParams.get("branchId");
+    const forPayroll = req.nextUrl.searchParams.get("forPayroll") === "1";
+
+    if (forPayroll) {
+      const id = branchId ? Number(branchId) : NaN;
+      if (!Number.isFinite(id)) return jsonError("지점 ID가 필요합니다.", 400);
+      if (!session.user.branchIds.includes(id)) return jsonError("지점 권한 없음", 403);
+      const where = payrollEmployeePickWhere(id, session.user.role);
+      const employees = await prisma.employee.findMany({
+        where,
+        include: {
+          branch: { select: { id: true, name: true } },
+          ownerBranches: { include: { branch: { select: { id: true, name: true } } } },
+        },
+        orderBy: [{ role: "asc" }, { name: "asc" }],
+      });
+      return jsonOk({
+        actorRole: session.user.role,
+        employees: employees.map((e) => ({
+          ...e,
+          passwordHash: undefined,
+          roleLabel: roleLabel(e.role),
+          branchLabel:
+            e.branch?.name ??
+            e.ownerBranches?.map((ob) => ob.branch.name).join(", ") ??
+            "",
+        })),
+      });
+    }
+
     let where = employeeListWhere(session.user.role, session.user.branchIds, actorId);
     if (branchId) {
       const id = Number(branchId);

@@ -49,6 +49,7 @@ import {
   payrollStatusLabel,
   toDateInput,
 } from "@/lib/hr";
+import { canPickPayrollEmployeesWide } from "@/lib/roles";
 
 type PayrollItem = {
   id: number;
@@ -747,6 +748,7 @@ export default function PayrollPage() {
   const [savingExtras, setSavingExtras] = useState(false);
   const [branchEmployees, setBranchEmployees] = useState<PayrollPickEmployee[]>([]);
   const [addingEmployees, setAddingEmployees] = useState(false);
+  const [payrollPickerRole, setPayrollPickerRole] = useState("");
 
   async function init() {
     const now = new Date();
@@ -788,19 +790,23 @@ export default function PayrollPage() {
     const bid = selected.branch?.id ?? selected.branchId ?? branchId;
     if (!bid) return;
     (async () => {
-      const res = await fetch(`/api/employees?branchId=${bid}`);
+      const res = await fetch(`/api/employees?branchId=${bid}&forPayroll=1`);
       const data = await res.json();
       if (data.success) {
+        setPayrollPickerRole(data.actorRole ?? "");
         setBranchEmployees(
-          data.employees.map((e: PayrollPickEmployee) => ({
-            id: e.id,
-            name: e.name,
-            role: e.role,
-            roleLabel: e.roleLabel,
-            insuranceType: e.insuranceType,
-            payBasis: e.payBasis === "HOURLY" ? "HOURLY" : "MONTHLY",
-            status: e.status,
-          })),
+          data.employees.map(
+            (e: PayrollPickEmployee & { branchLabel?: string }) => ({
+              id: e.id,
+              name: e.name,
+              role: e.role,
+              roleLabel: e.roleLabel,
+              insuranceType: e.insuranceType,
+              payBasis: e.payBasis === "HOURLY" ? "HOURLY" : "MONTHLY",
+              status: e.status,
+              branchLabel: e.branchLabel,
+            }),
+          ),
         );
       }
     })();
@@ -1294,6 +1300,7 @@ export default function PayrollPage() {
                   onLedgerEmployeeIds={ledgerEmployeeIds}
                   onAdd={addEmployeesToPayroll}
                   adding={addingEmployees}
+                  widePick={canPickPayrollEmployeesWide(payrollPickerRole)}
                 />
               </Panel>
               <EditableSectionTable

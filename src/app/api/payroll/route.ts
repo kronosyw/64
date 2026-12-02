@@ -12,6 +12,7 @@ import {
   resolveCategory,
 } from "@/lib/payroll";
 import { parseOptionalDate } from "@/lib/hr";
+import { payrollEmployeeAddWhere } from "@/lib/payroll-employees";
 
 const payrollDetailInclude = {
   items: {
@@ -330,11 +331,7 @@ export async function PATCH(req: NextRequest) {
       }
       if (wantIds.length) {
         const employees = await prisma.employee.findMany({
-          where: {
-            id: { in: wantIds },
-            branchId,
-            role: { in: [Role.MANAGER, Role.STAFF, Role.PARTTIME] },
-          },
+          where: payrollEmployeeAddWhere(branchId, session.user.role, wantIds),
         });
         const maxSort = await prisma.payrollItem.aggregate({
           where: { payrollId },
