@@ -534,82 +534,77 @@ export function ScheduleBoard({
         </details>
       ) : null}
 
-      <div className="md:hidden">
-        <div className="flex gap-1 overflow-x-auto pb-2">
-          {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
-            const active = day === selectedDay;
-            const count = byDate.get(day)?.length ?? 0;
-            return (
-              <button
-                key={day}
-                type="button"
-                onClick={() => setSelectedDay(day)}
-                className={`flex w-12 shrink-0 flex-col items-center rounded-2xl px-1 py-2 text-xs ${
-                  active ? "bg-ink text-white" : "bg-card text-foreground"
-                }`}
-              >
-                <span className={active ? "text-white/70" : "text-muted"}>
-                  {WEEKDAYS[new Date(year, month - 1, day).getDay()]}
-                </span>
-                <span className="text-base font-semibold">{day}</span>
-                <span className={`mt-0.5 h-1.5 w-1.5 rounded-full ${count ? (active ? "bg-card" : "bg-ink") : "bg-transparent"}`} />
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-2 rounded-panel border border-line bg-card p-3 shadow-[0_1px_0_rgba(12,35,64,0.04)]">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold text-ink">
-              {month}월 {selectedDay}일 {WEEKDAYS[new Date(year, month - 1, selectedDay).getDay()]}
-            </h2>
-            {canEdit ? (
-              <Button type="button" size="sm" onClick={() => openCreate(selectedDay)}>
-                등록
-              </Button>
-            ) : null}
-          </div>
-          <div className="space-y-2">
-            {(byDate.get(selectedDay) || []).map((schedule) => (
-              <button
-                key={schedule.id}
-                type="button"
-                onClick={() => openEdit(schedule)}
-                className="flex w-full gap-3 rounded-panel border border-line bg-paper/40 px-3 py-3 text-left transition-colors hover:bg-paper"
-                style={{ borderLeft: `4px solid ${colorOf(schedule, shifts)}` }}
-              >
-                <div className="w-[4.5rem] shrink-0 text-sm tabular-nums text-muted">
-                  {schedule.startTime ? (
-                    <div>
-                      {schedule.startTime}
-                      {schedule.endTime ? `–${schedule.endTime}` : ""}
-                    </div>
-                  ) : (
-                    <div>종일</div>
-                  )}
-                </div>
-                <div>
-                  <div className="font-medium">{schedule.employeeName}</div>
-                  <div className="text-sm" style={{ color: colorOf(schedule, shifts) }}>
-                    {labelOf(schedule)}
-                  </div>
-                </div>
-              </button>
-            ))}
-            {(byDate.get(selectedDay) || []).length === 0 ? (
-              canEdit ? (
-                <button
-                  type="button"
-                  onClick={() => openCreate(selectedDay)}
-                  className="w-full rounded-panel border border-dashed border-line py-6 text-center text-sm text-muted transition-colors hover:border-ink/20 hover:bg-paper/60 hover:text-foreground"
+      <div className="space-y-3 md:hidden">
+        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
+          const daySchedules = byDate.get(day) || [];
+          const weekday = WEEKDAYS[new Date(year, month - 1, day).getDay()];
+          const isToday = today === day;
+          return (
+            <section
+              key={day}
+              className="overflow-hidden rounded-panel border border-line bg-card shadow-[0_1px_0_rgba(12,35,64,0.04)]"
+            >
+              <div className="flex items-center justify-between border-b border-line bg-paper/50 px-3 py-2">
+                <h2
+                  className={`text-sm font-semibold ${isToday ? "text-ink" : "text-foreground"}`}
                 >
-                  일정이 없습니다. 탭하여 등록
-                </button>
-              ) : (
-                <p className="py-6 text-center text-sm text-muted">이 날 일정이 없습니다.</p>
-              )
-            ) : null}
-          </div>
-        </div>
+                  {month}월 {day}일 {weekday}
+                  {isToday ? (
+                    <span className="ml-1.5 rounded-full bg-ink px-1.5 py-0.5 text-[0.65rem] font-medium text-white">
+                      오늘
+                    </span>
+                  ) : null}
+                </h2>
+                {canEdit ? (
+                  <Button type="button" size="sm" variant="ghost" onClick={() => openCreate(day)}>
+                    등록
+                  </Button>
+                ) : null}
+              </div>
+              <div className="space-y-2 p-3">
+                {daySchedules.map((schedule) => (
+                  <button
+                    key={schedule.id}
+                    type="button"
+                    onClick={() => openEdit(schedule)}
+                    className="flex w-full gap-3 rounded-panel border border-line bg-paper/40 px-3 py-3 text-left transition-colors hover:bg-paper"
+                    style={{ borderLeft: `4px solid ${colorOf(schedule, shifts)}` }}
+                  >
+                    <div className="w-[4.5rem] shrink-0 text-sm tabular-nums text-muted">
+                      {schedule.startTime ? (
+                        <div>
+                          {schedule.startTime}
+                          {schedule.endTime ? `–${schedule.endTime}` : ""}
+                        </div>
+                      ) : (
+                        <div>종일</div>
+                      )}
+                    </div>
+                    <div>
+                      <div className="font-medium">{schedule.employeeName}</div>
+                      <div className="text-sm" style={{ color: colorOf(schedule, shifts) }}>
+                        {labelOf(schedule)}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+                {daySchedules.length === 0 ? (
+                  canEdit ? (
+                    <button
+                      type="button"
+                      onClick={() => openCreate(day)}
+                      className="w-full rounded-panel border border-dashed border-line py-4 text-center text-sm text-muted transition-colors hover:border-ink/20 hover:bg-paper/60 hover:text-foreground"
+                    >
+                      일정 없음 · 탭하여 등록
+                    </button>
+                  ) : (
+                    <p className="py-4 text-center text-sm text-muted">일정이 없습니다.</p>
+                  )
+                ) : null}
+              </div>
+            </section>
+          );
+        })}
       </div>
 
       <div className="hidden overflow-hidden rounded-panel border border-line bg-card md:block">

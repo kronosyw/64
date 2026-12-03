@@ -1,5 +1,5 @@
 import { EmployeeCategory, EmploymentStatus, PayBasis, PayrollTaxType, Role } from "@prisma/client";
-import { hoursBetween, netWorkHours } from "@/lib/schedule-hours";
+import { hoursBetween, isWeekendDow, netWorkHours, utcDowFromWorkDate } from "@/lib/schedule-hours";
 
 /** 평일(월~금) 스케줄 보드 기본 휴게 — 급여 집계 시 start/end만 있을 때 적용 */
 export const PAYROLL_WEEKDAY_BREAK_MINUTES = 90;
@@ -28,10 +28,28 @@ export function calcTax33(pay: number) {
   return incomeTax + localTax;
 }
 
-function isWeekdayWorkDate(workDate: Date | string) {
-  const date = typeof workDate === "string" ? new Date(workDate) : workDate;
-  const dow = date.getUTCDay();
-  return dow >= 1 && dow <= 5;
+const PAYROLL_WEEKDAY_BREAK_HOURS = PAYROLL_WEEKDAY_BREAK_MINUTES / 60;
+
+function scheduleWorkDateIso(workDate: Date | string) {
+  if (typeof workDate === "string") return workDate.slice(0, 10);
+  return workDate.toISOString().slice(0, 10);
+}
+
+/** 주말: 휴게 0. 예전에 90분 차감 저장된 일정은 실근무를 구간 전체로 복구 */
+function payrollHoursForWeekend(
+  raw: number,
+  workHours: unknown,
+  round2: (n: number) => number,
+): { netHours: number; breakHours: number } {
+  if (raw <= 0) return { netHours: 0, breakHours: 0 };
+  const stored =
+    workHours != null && workHours !== "" && Number(workHours) > 0 ? Number(workHours) : null;
+  if (stored == null) return { netHours: round2(raw), breakHours: 0 };
+  const impliedBreak = raw - stored;
+  if (Math.abs(impliedBreak - PAYROLL_WEEKDAY_BREAK_HOURS) < 0.05) {
+    return { netHours: round2(raw), breakHours: 0 };
+  }
+  return { netHours: round2(Math.min(stored, raw)), breakHours: 0 };
 }
 
 type ScheduleHoursInput = {
@@ -49,13 +67,17 @@ export function payrollHoursFromSchedule(schedule: ScheduleHoursInput): {
 } {
   if (schedule.workType === "OFF") return { netHours: 0, breakHours: 0 };
 
-  const weekday = isWeekdayWorkDate(schedule.workDate);
   const raw = hoursBetween(schedule.startTime, schedule.endTime);
   const round2 = (n: number) => Math.round(n * 100) / 100;
+  const weekend = isWeekendDow(utcDowFromWorkDate(scheduleWorkDateIso(schedule.workDate)));
+
+  if (weekend) {
+    return payrollHoursForWeekend(raw, schedule.workHours, round2);
+  }
 
   if (schedule.workHours != null && Number(schedule.workHours) > 0) {
     const stored = Number(schedule.workHours);
-    if (weekday && raw > 0 && Math.abs(stored - raw) < 0.02) {
+    if (raw > 0 && Math.abs(stored - raw) < 0.02) {
       const net = netWorkHours(
         schedule.startTime,
         schedule.endTime,
@@ -63,15 +85,13 @@ export function payrollHoursFromSchedule(schedule: ScheduleHoursInput): {
       );
       return { netHours: net, breakHours: round2(Math.max(0, raw - net)) };
     }
-    const breakHours = raw > 0 ? Math.max(0, raw - stored) : weekday ? PAYROLL_WEEKDAY_BREAK_MINUTES / 60 : 0;
+    const breakHours =
+      raw > 0 ? Math.max(0, raw - stored) : PAYROLL_WEEKDAY_BREAK_HOURS;
     return { netHours: stored, breakHours: round2(breakHours) };
   }
 
-  if (weekday) {
-    const net = netWorkHours(schedule.startTime, schedule.endTime, PAYROLL_WEEKDAY_BREAK_MINUTES);
-    return { netHours: net, breakHours: round2(Math.max(0, raw - net)) };
-  }
-  return { netHours: raw, breakHours: 0 };
+  const net = netWorkHours(schedule.startTime, schedule.endTime, PAYROLL_WEEKDAY_BREAK_MINUTES);
+  return { netHours: net, breakHours: round2(Math.max(0, raw - net)) };
 }
 
 /** 스케줄 → 실근무·휴게·근무일·초과시간 (평일 휴게 1시간 30분 반영). */
