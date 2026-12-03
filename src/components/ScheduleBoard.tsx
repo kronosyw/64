@@ -596,7 +596,17 @@ export function ScheduleBoard({
               </button>
             ))}
             {(byDate.get(selectedDay) || []).length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted">이 날 일정이 없습니다.</p>
+              canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => openCreate(selectedDay)}
+                  className="w-full rounded-panel border border-dashed border-line py-6 text-center text-sm text-muted transition-colors hover:border-ink/20 hover:bg-paper/60 hover:text-foreground"
+                >
+                  일정이 없습니다. 탭하여 등록
+                </button>
+              ) : (
+                <p className="py-6 text-center text-sm text-muted">이 날 일정이 없습니다.</p>
+              )
             ) : null}
           </div>
         </div>
@@ -614,25 +624,41 @@ export function ScheduleBoard({
           {cells.map((day, index) => (
             <div
               key={day ? `d-${day}` : `e-${index}`}
-              className="min-h-32 border-b border-r border-line p-1.5"
+              role={day && canEdit ? "button" : undefined}
+              tabIndex={day && canEdit ? 0 : undefined}
+              onKeyDown={
+                day && canEdit
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openCreate(day);
+                      }
+                    }
+                  : undefined
+              }
+              onClick={day && canEdit ? () => openCreate(day) : undefined}
+              className={`min-h-32 border-b border-r border-line p-1.5 ${
+                day && canEdit ? "cursor-pointer hover:bg-paper/50" : ""
+              }`}
             >
               {day ? (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => openCreate(day)}
+                  <span
                     className={`mb-1 flex h-7 w-7 items-center justify-center rounded-full text-sm ${
-                      today === day ? "bg-ink font-semibold text-white" : "text-foreground hover:bg-paper"
+                      today === day ? "bg-ink font-semibold text-white" : "text-foreground"
                     }`}
                   >
                     {day}
-                  </button>
+                  </span>
                   <div className="space-y-1">
                     {(byDate.get(day) || []).map((schedule) => (
                       <button
                         key={schedule.id}
                         type="button"
-                        onClick={() => openEdit(schedule)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEdit(schedule);
+                        }}
                         className="block w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium leading-tight"
                         style={{ backgroundColor: `${colorOf(schedule, shifts)}22`, color: colorOf(schedule, shifts) }}
                       >
