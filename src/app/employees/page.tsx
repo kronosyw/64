@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, Fragment, useEffect, useMemo, useState } from "react";
 import {
   Button,
   Field,
@@ -432,6 +432,12 @@ export default function EmployeesPage() {
     if (data.success) load();
   }
 
+  const employeesSorted = useMemo(() => {
+    const active = employees.filter((e) => e.status === "ACTIVE");
+    const inactive = employees.filter((e) => e.status !== "ACTIVE");
+    return [...active, ...inactive];
+  }, [employees]);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -464,7 +470,12 @@ export default function EmployeesPage() {
               </tr>
             </thead>
             <tbody>
-              {employees.map((e) => {
+              {employeesSorted.map((e, index) => {
+                const inactive = e.status !== "ACTIVE";
+                const showInactiveDivider =
+                  inactive &&
+                  index > 0 &&
+                  employeesSorted[index - 1]?.status === "ACTIVE";
                 const certTone = healthCertTone(e.healthCertExpire);
                 const branchLabel =
                   e.role === "SUPERADMIN"
@@ -472,21 +483,42 @@ export default function EmployeesPage() {
                     : e.role === "OWNER"
                       ? e.ownerBranches?.map((ob) => ob.branch.name).join(", ")
                       : e.branch?.name ?? "";
+                const rowMuted = inactive ? "text-muted/80" : "";
                 return (
-                  <tr key={e.id} className="border-t border-line">
-                    <td className={`${EMP_TD} truncate font-medium text-foreground`} title={e.name}>
+                  <Fragment key={e.id}>
+                    {showInactiveDivider ? (
+                      <tr className="border-t border-line bg-paper/80">
+                        <td
+                          colSpan={9}
+                          className="px-3 py-1.5 text-[0.7rem] font-medium text-muted"
+                        >
+                          비활성 직원
+                        </td>
+                      </tr>
+                    ) : null}
+                    <tr
+                      className={`border-t border-line ${
+                        inactive ? "bg-paper/70 text-muted/85" : "bg-card"
+                      }`}
+                    >
+                    <td
+                      className={`${EMP_TD} truncate font-medium ${inactive ? "text-muted/90" : "text-foreground"}`}
+                      title={e.name}
+                    >
                       {e.name}
                     </td>
-                    <td className={`${EMP_TD} truncate text-muted`} title={e.roleLabel}>
+                    <td className={`${EMP_TD} truncate ${inactive ? "text-muted/80" : "text-muted"}`} title={e.roleLabel}>
                       {e.roleLabel}
                     </td>
                     <td className={EMP_TD}>
                       {e.role === "SUPERADMIN" || e.role === "OWNER" ? (
-                        <span className="text-muted">-</span>
+                        <span className={rowMuted || "text-muted"}>-</span>
                       ) : (
                         <span className="block truncate text-[0.7rem] leading-tight">
-                          <span className="text-ink">{insuranceLabel(e.insuranceType)}</span>
-                          <span className="text-muted">
+                          <span className={inactive ? "text-muted/85" : "text-ink"}>
+                            {insuranceLabel(e.insuranceType)}
+                          </span>
+                          <span className={inactive ? "text-muted/75" : "text-muted"}>
                             {" · "}
                             {e.insuranceType === "FOUR_INSURANCE"
                               ? "월급"
@@ -497,44 +529,51 @@ export default function EmployeesPage() {
                         </span>
                       )}
                     </td>
-                    <td className={`${EMP_TD} font-mono text-center text-muted`}>
+                    <td className={`${EMP_TD} font-mono text-center ${inactive ? "text-muted/75" : "text-muted"}`}>
                       {e.role === "SUPERADMIN" || e.role === "OWNER" ? "-" : e.workDaysPerWeek ?? 5}
                     </td>
                     <td className={`${EMP_TD} font-mono text-[0.7rem]`}>
                       {e.healthCertExpire ? (
                         <span
                           className={`inline-block truncate rounded px-1 py-0.5 ${
-                            certTone === "danger"
-                              ? "bg-danger/10 text-danger"
-                              : certTone === "gold"
-                                ? "bg-gold/15 text-ink"
-                                : "text-ink"
+                            inactive
+                              ? "bg-paper text-muted/80"
+                              : certTone === "danger"
+                                ? "bg-danger/10 text-danger"
+                                : certTone === "gold"
+                                  ? "bg-gold/15 text-ink"
+                                  : "text-ink"
                           }`}
                           title={toDateInput(e.healthCertExpire)}
                         >
                           {toDateInput(e.healthCertExpire)}
                         </span>
                       ) : (
-                        <span className="text-muted">-</span>
+                        <span className={inactive ? "text-muted/70" : "text-muted"}>-</span>
                       )}
                     </td>
-                    <td className={`${EMP_TD} min-w-0 text-[0.7rem] text-muted`}>
+                    <td className={`${EMP_TD} min-w-0 text-[0.7rem] ${inactive ? "text-muted/75" : "text-muted"}`}>
                       {e.bankName || e.accountNumber ? (
                         <div className="min-w-0 truncate" title={`${e.bankName ?? ""} ${e.accountNumber ?? ""}`}>
-                          <span className="block truncate text-ink">{e.bankName ?? "-"}</span>
+                          <span className={`block truncate ${inactive ? "text-muted/85" : "text-ink"}`}>
+                            {e.bankName ?? "-"}
+                          </span>
                           <span className="block truncate font-mono">{e.accountNumber ?? ""}</span>
                         </div>
                       ) : (
-                        <span className="text-muted">미등록</span>
+                        <span className={inactive ? "text-muted/70" : "text-muted"}>미등록</span>
                       )}
                     </td>
-                    <td className={`${EMP_TD} truncate text-muted`} title={branchLabel}>
+                    <td
+                      className={`${EMP_TD} truncate ${inactive ? "text-muted/75" : "text-muted"}`}
+                      title={branchLabel}
+                    >
                       {branchLabel || "-"}
                     </td>
                     <td className={EMP_TD}>
                       <span
                         className={`text-[0.7rem] font-medium ${
-                          e.status === "ACTIVE" ? "text-ink" : "text-muted"
+                          inactive ? "text-muted/80" : "text-ink"
                         }`}
                       >
                         {e.status === "ACTIVE" ? "활성" : "비활성"}
@@ -588,6 +627,7 @@ export default function EmployeesPage() {
                       </div>
                     </td>
                   </tr>
+                  </Fragment>
                 );
               })}
             </tbody>
