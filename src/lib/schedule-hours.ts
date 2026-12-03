@@ -41,3 +41,60 @@ export const BREAK_OPTIONS = [
   { minutes: 90, label: "1시간 30분" },
   { minutes: 120, label: "2시간" },
 ] as const;
+
+export function isWeekendDow(dow: number) {
+  return dow === 0 || dow === 6;
+}
+
+export function utcDowFromWorkDate(workDate: string) {
+  return new Date(`${workDate.slice(0, 10)}T00:00:00.000Z`).getUTCDay();
+}
+
+/** 평일 90분, 주말(토·일) 0분 */
+export function defaultBreakMinutesForDow(dow: number) {
+  return isWeekendDow(dow) ? 0 : 90;
+}
+
+export function defaultBreakMinutesForWorkDate(workDate: string) {
+  return defaultBreakMinutesForDow(utcDowFromWorkDate(workDate));
+}
+
+/** 저장된 실근무시간으로 휴게(분) 추정 — 편집 UI용 */
+export function inferBreakMinutesFromWorkHours(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  workHours: number | string | null | undefined,
+  workDate: string,
+) {
+  if (!start || !end) return String(defaultBreakMinutesForWorkDate(workDate));
+  const raw = hoursBetween(start, end);
+  const stored = workHours != null && workHours !== "" ? Number(workHours) : NaN;
+  if (Number.isFinite(stored) && raw > 0) {
+    const inferred = Math.round((raw - stored) * 60);
+    if (inferred >= 0) {
+      const exact = BREAK_OPTIONS.find((o) => o.minutes === inferred);
+      if (exact) return String(exact.minutes);
+      const closest = BREAK_OPTIONS.reduce((best, o) =>
+        Math.abs(o.minutes - inferred) < Math.abs(best.minutes - inferred) ? o : best,
+      );
+      if (Math.abs(closest.minutes - inferred) <= 5) return String(closest.minutes);
+      return String(Math.max(0, inferred));
+    }
+  }
+  return String(defaultBreakMinutesForWorkDate(workDate));
+}
+
+type DayTimePayload = { startTime?: string; endTime?: string; breakMinutes?: number | string };
+
+export function breakMinutesForBulkDay(
+  dow: number,
+  dayTimes: Record<string, DayTimePayload>,
+  legacyBreakMinutes?: number,
+) {
+  const fromDay = dayTimes[String(dow)]?.breakMinutes;
+  if (fromDay !== undefined && fromDay !== "") return Number(fromDay);
+  if (legacyBreakMinutes !== undefined && legacyBreakMinutes !== null && !isWeekendDow(dow)) {
+    return legacyBreakMinutes;
+  }
+  return defaultBreakMinutesForDow(dow);
+}

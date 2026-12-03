@@ -2,7 +2,13 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { roleLabel, WORK_TYPE_LABEL, type WorkTypeKey } from "@/lib/roles";
-import { BREAK_OPTIONS, netWorkHours } from "@/lib/schedule-hours";
+import {
+  BREAK_OPTIONS,
+  defaultBreakMinutesForDow,
+  defaultBreakMinutesForWorkDate,
+  inferBreakMinutesFromWorkHours,
+  netWorkHours,
+} from "@/lib/schedule-hours";
 import { SHIFT_COLORS } from "@/lib/shift-options";
 import {
   Badge,
@@ -27,6 +33,7 @@ type Schedule = {
   workDate: string;
   startTime: string | null;
   endTime: string | null;
+  workHours?: number | string | null;
 };
 
 type Shift = {
@@ -55,32 +62,33 @@ type Editor = {
   breakMinutes: string;
 };
 
+type DayTimeDraft = { startTime: string; endTime: string; breakMinutes: string };
+
 type BulkDraft = {
   employeeIds: number[];
   weekdays: number[];
-  dayTimes: Record<number, { startTime: string; endTime: string }>;
-  breakMinutes: string;
+  dayTimes: Record<number, DayTimeDraft>;
   shiftId: string;
   replaceExisting: boolean;
 };
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-const DEFAULT_DAY_TIME = { startTime: "10:00", endTime: "22:00" };
+
+function defaultDayTime(dow: number): DayTimeDraft {
+  return {
+    startTime: "10:00",
+    endTime: "22:00",
+    breakMinutes: String(defaultBreakMinutesForDow(dow)),
+  };
+}
 
 function emptyBulk(): BulkDraft {
+  const dayTimes: Record<number, DayTimeDraft> = {};
+  for (let dow = 0; dow <= 6; dow += 1) dayTimes[dow] = defaultDayTime(dow);
   return {
     employeeIds: [],
     weekdays: [1, 2, 3, 4, 5],
-    dayTimes: {
-      0: { ...DEFAULT_DAY_TIME },
-      1: { ...DEFAULT_DAY_TIME },
-      2: { ...DEFAULT_DAY_TIME },
-      3: { ...DEFAULT_DAY_TIME },
-      4: { ...DEFAULT_DAY_TIME },
-      5: { ...DEFAULT_DAY_TIME },
-      6: { ...DEFAULT_DAY_TIME },
-    },
-    breakMinutes: "90",
+    dayTimes,
     shiftId: "",
     replaceExisting: false,
   };
@@ -201,14 +209,20 @@ export function ScheduleBoard({
     const shift = schedule
       ? shifts.find((s) => s.id === schedule.shiftId) || shifts[0]
       : shifts.find((s) => !s.isOff) || shifts[0];
+    const workDate = schedule ? schedule.workDate.slice(0, 10) : dateValue(year, month, day);
+    const startTime = schedule?.startTime || shift?.startTime || "10:00";
+    const endTime = schedule?.endTime || shift?.endTime || "22:00";
+    const breakMinutes = schedule
+      ? inferBreakMinutesFromWorkHours(startTime, endTime, schedule.workHours ?? null, workDate)
+      : String(defaultBreakMinutesForWorkDate(workDate));
     return {
       id: schedule?.id ?? null,
       employeeId: schedule ? String(schedule.employeeId) : "",
       shiftId: shift ? String(shift.id) : "",
-      workDate: schedule ? schedule.workDate.slice(0, 10) : dateValue(year, month, day),
-      startTime: schedule?.startTime || shift?.startTime || "10:00",
-      endTime: schedule?.endTime || shift?.endTime || "22:00",
-      breakMinutes: "90",
+      workDate,
+      startTime,
+      endTime,
+      breakMinutes,
     };
   }
 
@@ -313,9 +327,18 @@ export function ScheduleBoard({
         employeeIds: bulk.employeeIds,
         weekdays: bulk.weekdays,
         dayTimes: Object.fromEntries(
-          bulk.weekdays.map((day) => [String(day), bulk.dayTimes[day] || DEFAULT_DAY_TIME]),
+          bulk.weekdays.map((day) => {
+            const slot = bulk.dayTimes[day] || defaultDayTime(day);
+            return [
+              String(day),
+              {
+                startTime: slot.startTime,
+                endTime: slot.endTime,
+                breakMinutes: Number(slot.breakMinutes || defaultBreakMinutesForDow(day)),
+              },
+            ];
+          }),
         ),
-        breakMinutes: Number(bulk.breakMinutes || 0),
         shiftId: bulk.shiftId ? Number(bulk.shiftId) : null,
         replaceExisting: bulk.replaceExisting,
       }),
@@ -676,7 +699,14 @@ export function ScheduleBoard({
             <TextInput
               type="date"
               value={editor.workDate}
-              onChange={(e) => setEditor({ ...editor, workDate: e.target.value })}
+              onChange={(e) => {
+                const workDate = e.target.value;
+                setEditor({
+                  ...editor,
+                  workDate,
+                  breakMinutes: String(defaultBreakMinutesForWorkDate(workDate)),
+                });
+              }}
               required
             />
             <div className="grid grid-cols-2 gap-2">
@@ -765,58 +795,62 @@ export function ScheduleBoard({
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium text-ink">요일별 시간</p>
-              {bulk.weekdays.map((day) => (
-                <div key={day} className="grid grid-cols-[3rem_1fr_1fr] items-center gap-2">
-                  <span className="text-sm text-muted">{WEEKDAYS[day]}</span>
-                  <TextInput
-                    type="time"
-                    value={bulk.dayTimes[day]?.startTime || "10:00"}
-                    onChange={(e) =>
-                      setBulk({
-                        ...bulk,
-                        dayTimes: {
-                          ...bulk.dayTimes,
-                          [day]: {
-                            startTime: e.target.value,
-                            endTime: bulk.dayTimes[day]?.endTime || "22:00",
+              <p className="text-sm font-medium text-ink">요일별 시간·휴게</p>
+              <p className="text-xs text-muted">토·일은 기본 휴게 없음, 평일은 1시간 30분입니다.</p>
+              {bulk.weekdays.map((day) => {
+                const slot = bulk.dayTimes[day] || defaultDayTime(day);
+                return (
+                  <div key={day} className="grid grid-cols-[3rem_1fr_1fr_6.5rem] items-center gap-2">
+                    <span className="text-sm text-muted">{WEEKDAYS[day]}</span>
+                    <TextInput
+                      type="time"
+                      value={slot.startTime}
+                      onChange={(e) =>
+                        setBulk({
+                          ...bulk,
+                          dayTimes: {
+                            ...bulk.dayTimes,
+                            [day]: { ...slot, startTime: e.target.value },
                           },
-                        },
-                      })
-                    }
-                  />
-                  <TextInput
-                    type="time"
-                    value={bulk.dayTimes[day]?.endTime || "22:00"}
-                    onChange={(e) =>
-                      setBulk({
-                        ...bulk,
-                        dayTimes: {
-                          ...bulk.dayTimes,
-                          [day]: {
-                            startTime: bulk.dayTimes[day]?.startTime || "10:00",
-                            endTime: e.target.value,
+                        })
+                      }
+                    />
+                    <TextInput
+                      type="time"
+                      value={slot.endTime}
+                      onChange={(e) =>
+                        setBulk({
+                          ...bulk,
+                          dayTimes: {
+                            ...bulk.dayTimes,
+                            [day]: { ...slot, endTime: e.target.value },
                           },
-                        },
-                      })
-                    }
-                  />
-                </div>
-              ))}
+                        })
+                      }
+                    />
+                    <TextSelect
+                      value={slot.breakMinutes}
+                      onChange={(e) =>
+                        setBulk({
+                          ...bulk,
+                          dayTimes: {
+                            ...bulk.dayTimes,
+                            [day]: { ...slot, breakMinutes: e.target.value },
+                          },
+                        })
+                      }
+                      aria-label={`${WEEKDAYS[day]}요일 휴게`}
+                    >
+                      {BREAK_OPTIONS.map((opt) => (
+                        <option key={opt.minutes} value={opt.minutes}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </TextSelect>
+                  </div>
+                );
+              })}
             </div>
-
-            <Field label="휴게시간" hint="선택한 휴게는 실근무시간에서 빠지고 급여 계산에 쓰입니다.">
-              <TextSelect
-                value={bulk.breakMinutes}
-                onChange={(e) => setBulk({ ...bulk, breakMinutes: e.target.value })}
-              >
-                {BREAK_OPTIONS.map((opt) => (
-                  <option key={opt.minutes} value={opt.minutes}>
-                    {opt.label}
-                  </option>
-                ))}
-              </TextSelect>
-            </Field>
 
             <Field label="근무형태 (선택)">
               <TextSelect value={bulk.shiftId} onChange={(e) => setBulk({ ...bulk, shiftId: e.target.value })}>

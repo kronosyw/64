@@ -3,7 +3,12 @@ import { Role, WorkType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ensureBranch, isStaffRole, jsonError, jsonOk, parseBranchId, requireApiSession } from "@/lib/api";
 import { canEditSchedule } from "@/lib/roles";
-import { datesInMonthByWeekdays, netWorkHours } from "@/lib/schedule-hours";
+import {
+  breakMinutesForBulkDay,
+  datesInMonthByWeekdays,
+  defaultBreakMinutesForWorkDate,
+  netWorkHours,
+} from "@/lib/schedule-hours";
 import { workTypeForShift } from "@/lib/shifts";
 
 const WORK_TYPES = Object.values(WorkType);
@@ -72,9 +77,15 @@ export async function POST(req: NextRequest) {
       const weekdays = Array.isArray(body.weekdays)
         ? body.weekdays.map((n: unknown) => Number(n)).filter((n: number) => n >= 0 && n <= 6)
         : [];
-      const breakMinutes = Number(body.breakMinutes || 0);
+      const legacyBreakMinutes =
+        body.breakMinutes !== undefined && body.breakMinutes !== null && body.breakMinutes !== ""
+          ? Number(body.breakMinutes)
+          : undefined;
       const replaceExisting = Boolean(body.replaceExisting);
-      const dayTimes = (body.dayTimes || {}) as Record<string, { startTime?: string; endTime?: string }>;
+      const dayTimes = (body.dayTimes || {}) as Record<
+        string,
+        { startTime?: string; endTime?: string; breakMinutes?: number | string }
+      >;
 
       if (!year || !month || !employeeIds.length || !weekdays.length) {
         return jsonError("직원, 요일, 연월을 확인하세요.");
@@ -113,6 +124,7 @@ export async function POST(req: NextRequest) {
         if (!startTime || !endTime) {
           return jsonError(`${["일", "월", "화", "수", "목", "금", "토"][dow]}요일 시간을 입력하세요.`);
         }
+        const breakMinutes = breakMinutesForBulkDay(dow, dayTimes, legacyBreakMinutes);
         const workHours = netWorkHours(startTime, endTime, breakMinutes);
         const workType = shift ? workTypeForShift(shift) : WorkType.OPEN;
 
@@ -169,7 +181,10 @@ export async function POST(req: NextRequest) {
     const off = workType === WorkType.OFF;
     const startTime = off ? null : body.startTime || shift?.startTime || null;
     const endTime = off ? null : body.endTime || shift?.endTime || null;
-    const breakMinutes = Number(body.breakMinutes || 0);
+    const breakMinutes =
+      body.breakMinutes !== undefined && body.breakMinutes !== null && body.breakMinutes !== ""
+        ? Number(body.breakMinutes)
+        : defaultBreakMinutesForWorkDate(workDate);
     const workHours = off
       ? null
       : body.workHours != null && body.workHours !== ""
