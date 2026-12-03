@@ -3,6 +3,8 @@ import { hoursBetween, isWeekendDow, netWorkHours, utcDowFromWorkDate } from "@/
 
 /** 평일(월~금) 스케줄 보드 기본 휴게 — 급여 집계 시 start/end만 있을 때 적용 */
 export const PAYROLL_WEEKDAY_BREAK_MINUTES = 90;
+/** 평일 휴게 적용 최소 구간 근무시간(초과 시에만 1.5h) — PAYROLL_CREATE_PRINT_SPEC */
+export const PAYROLL_WEEKDAY_BREAK_MIN_RAW_HOURS = 5;
 
 export function countWeekdays(year: number, month: number) {
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -29,6 +31,10 @@ export function calcTax33(pay: number) {
 }
 
 const PAYROLL_WEEKDAY_BREAK_HOURS = PAYROLL_WEEKDAY_BREAK_MINUTES / 60;
+
+function payrollWeekdayBreakMinutes(rawHours: number) {
+  return rawHours > PAYROLL_WEEKDAY_BREAK_MIN_RAW_HOURS ? PAYROLL_WEEKDAY_BREAK_MINUTES : 0;
+}
 
 function scheduleWorkDateIso(workDate: Date | string) {
   if (typeof workDate === "string") return workDate.slice(0, 10);
@@ -75,22 +81,22 @@ export function payrollHoursFromSchedule(schedule: ScheduleHoursInput): {
     return payrollHoursForWeekend(raw, schedule.workHours, round2);
   }
 
+  const breakMinutes = payrollWeekdayBreakMinutes(raw);
+
   if (schedule.workHours != null && Number(schedule.workHours) > 0) {
     const stored = Number(schedule.workHours);
     if (raw > 0 && Math.abs(stored - raw) < 0.02) {
-      const net = netWorkHours(
-        schedule.startTime,
-        schedule.endTime,
-        PAYROLL_WEEKDAY_BREAK_MINUTES,
-      );
+      const net = netWorkHours(schedule.startTime, schedule.endTime, breakMinutes);
       return { netHours: net, breakHours: round2(Math.max(0, raw - net)) };
     }
-    const breakHours =
-      raw > 0 ? Math.max(0, raw - stored) : PAYROLL_WEEKDAY_BREAK_HOURS;
+    if (raw <= PAYROLL_WEEKDAY_BREAK_MIN_RAW_HOURS) {
+      return { netHours: round2(stored), breakHours: 0 };
+    }
+    const breakHours = raw > 0 ? Math.max(0, raw - stored) : PAYROLL_WEEKDAY_BREAK_HOURS;
     return { netHours: stored, breakHours: round2(breakHours) };
   }
 
-  const net = netWorkHours(schedule.startTime, schedule.endTime, PAYROLL_WEEKDAY_BREAK_MINUTES);
+  const net = netWorkHours(schedule.startTime, schedule.endTime, breakMinutes);
   return { netHours: net, breakHours: round2(Math.max(0, raw - net)) };
 }
 
