@@ -15,6 +15,9 @@ import {
   TextTextarea,
 } from "@/components/ui";
 import { VaultSubnav } from "@/components/vault/VaultSubnav";
+import { VAULT_NAV_ITEMS } from "@/lib/vault-nav";
+
+const PAGE = VAULT_NAV_ITEMS.find((item) => item.href === "/vault")!;
 import { formatBytes, VAULT_MAX_FILE_BYTES } from "@/lib/vault";
 
 type Branch = { id: number; name: string };
@@ -175,8 +178,8 @@ export default function VaultPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="자료실"
-        description="지점 문서를 모아 둡니다. 같은 지점 사장끼리 공유되고, 최고관리자는 전체를 봅니다."
+        title={PAGE.label}
+        description={`${PAGE.description} 최고관리자는 전체를 봅니다.`}
         actions={
           <Button type="button" onClick={openCreate} disabled={!branches.length}>
             항목 추가

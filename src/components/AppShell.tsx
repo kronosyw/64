@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { roleLabel } from "@/lib/roles";
 import { SignOutButton } from "@/components/SignOutButton";
+import { VAULT_NAV_GROUP_LABEL, VAULT_NAV_ITEMS, VAULT_NAV_ROLES } from "@/lib/vault-nav";
 
 type NavLink = {
   href: string;
@@ -52,18 +53,19 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: "vault",
+    label: VAULT_NAV_GROUP_LABEL,
+    links: VAULT_NAV_ITEMS.map((item) => ({
+      href: item.href,
+      label: item.label,
+      exact: item.exact,
+      roles: [...VAULT_NAV_ROLES],
+    })),
+  },
+  {
     id: "admin",
     label: "관리",
     links: [
-      {
-        href: "/vault",
-        label: "자료실",
-        exact: true,
-        roles: ["SUPERADMIN", "OWNER"],
-        children: [
-          { href: "/vault/suppliers", label: "매입처 관리", roles: ["SUPERADMIN", "OWNER"] },
-        ],
-      },
       { href: "/branches", label: "지점", roles: ["SUPERADMIN", "OWNER"] },
       { href: "/settings", label: "설정", roles: ["SUPERADMIN", "OWNER", "MANAGER"] },
     ],

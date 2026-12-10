@@ -2,17 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const ITEMS = [
-  { href: "/vault", label: "자료실", exact: true },
-  { href: "/vault/suppliers", label: "매입처 관리", exact: false },
-];
+import { VAULT_NAV_GROUP_LABEL, VAULT_NAV_ITEMS } from "@/lib/vault-nav";
 
 export function VaultSubnav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="자료실 메뉴" className="desk-toolbar mb-0 overflow-x-auto">
-      {ITEMS.map((item) => {
+    <nav aria-label={`${VAULT_NAV_GROUP_LABEL} 카테고리`} className="desk-toolbar mb-0 overflow-x-auto">
+      {VAULT_NAV_ITEMS.map((item) => {
         const active = item.exact
           ? pathname === item.href
           : pathname === item.href || pathname.startsWith(`${item.href}/`);

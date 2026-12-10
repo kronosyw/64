@@ -16,6 +16,9 @@ import {
   TextTextarea,
 } from "@/components/ui";
 import { VaultSubnav } from "@/components/vault/VaultSubnav";
+import { VAULT_NAV_ITEMS } from "@/lib/vault-nav";
+
+const PAGE = VAULT_NAV_ITEMS.find((item) => item.href === "/vault/suppliers")!;
 
 type Branch = { id: number; name: string };
 type Supplier = {
@@ -140,8 +143,8 @@ export default function PurchaseSuppliersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="매입처 관리"
-        description="식자재·물품 매입처 계정과 연락처를 지점별로 관리합니다."
+        title={PAGE.label}
+        description={PAGE.description}
         actions={
           <Button type="button" onClick={openCreate} disabled={!branches.length}>
             매입처 추가

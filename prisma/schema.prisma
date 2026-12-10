@@ -92,6 +92,7 @@ model Branch {
   boardPosts        BoardPostBranch[]
   infoRecords       InfoRecord[]
   purchaseSuppliers PurchaseSupplier[]
+  vaultExpenses     VaultExpense[]
 
   @@map("branches")
 }
@@ -501,4 +502,22 @@ model PurchaseSupplier {
 
   @@index([branchId, updatedAt])
   @@map("purchase_suppliers")
+}
+
+model VaultExpense {
+  id             Int      @id @default(autoincrement())
+  branchId       Int      @map("branch_id")
+  registeredDate DateTime @map("registered_date") @db.Date
+  usageDate      DateTime @map("usage_date") @db.Date
+  item           String?
+  detail         String?
+  amount         Int
+  memo           String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, usageDate])
+  @@map("vault_expenses")
 }
