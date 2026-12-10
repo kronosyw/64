@@ -113,6 +113,14 @@
   .nav-side-idle {
     @apply text-muted hover:bg-paper hover:text-ink;
   }
+
+  .nav-side-section {
+    @apply font-semibold text-ink;
+  }
+
+  .nav-side-sub {
+    @apply py-2 pl-8 text-[13px] font-normal;
+  }
 }
 
 @layer utilities {

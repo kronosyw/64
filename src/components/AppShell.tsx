@@ -12,6 +12,9 @@ type NavLink = {
   href: string;
   label: string;
   roles: string[];
+  /** 하위 경로와 구분할 때 true (예: /vault vs /vault/suppliers) */
+  exact?: boolean;
+  children?: NavLink[];
 };
 
 type NavGroup = {
@@ -52,7 +55,15 @@ const NAV_GROUPS: NavGroup[] = [
     id: "admin",
     label: "관리",
     links: [
-      { href: "/vault", label: "자료실", roles: ["SUPERADMIN", "OWNER"] },
+      {
+        href: "/vault",
+        label: "자료실",
+        exact: true,
+        roles: ["SUPERADMIN", "OWNER"],
+        children: [
+          { href: "/vault/suppliers", label: "매입처 관리", roles: ["SUPERADMIN", "OWNER"] },
+        ],
+      },
       { href: "/branches", label: "지점", roles: ["SUPERADMIN", "OWNER"] },
       { href: "/settings", label: "설정", roles: ["SUPERADMIN", "OWNER", "MANAGER"] },
     ],
@@ -64,17 +75,38 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function isLinkActive(pathname: string, link: NavLink) {
+  if (link.exact) return pathname === link.href;
+  return isActivePath(pathname, link.href);
+}
+
+function filterNavLink(link: NavLink, role: string): NavLink | null {
+  if (role && !link.roles.includes(role)) return null;
+  const children = link.children
+    ?.map((child) => filterNavLink(child, role))
+    .filter((child): child is NavLink => child !== null);
+  return {
+    ...link,
+    children: children?.length ? children : undefined,
+  };
+}
+
 function filterGroups(role: string): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
-    links: group.links.filter((link) => !role || link.roles.includes(role)),
+    links: group.links
+      .map((link) => filterNavLink(link, role))
+      .filter((link): link is NavLink => link !== null),
   })).filter((group) => group.links.length > 0);
 }
 
 function currentPageLabel(pathname: string, groups: NavGroup[]) {
   for (const group of groups) {
     for (const link of group.links) {
-      if (isActivePath(pathname, link.href)) return link.label;
+      for (const child of link.children ?? []) {
+        if (isLinkActive(pathname, child)) return child.label;
+      }
+      if (isLinkActive(pathname, link)) return link.label;
     }
   }
   return "메뉴";
@@ -106,17 +138,33 @@ function NavMenu({
             aria-labelledby={showLabels ? `nav-group-${group.id}` : undefined}
           >
             {group.links.map((link) => {
-              const active = isActivePath(pathname, link.href);
+              const active = isLinkActive(pathname, link);
+              const childActive = link.children?.some((child) => isLinkActive(pathname, child));
               return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={onNavigate}
-                  className={`nav-side ${active ? "nav-side-active" : "nav-side-idle"}`}
-                  aria-current={active ? "page" : undefined}
-                >
-                  {link.label}
-                </Link>
+                <div key={link.href} className="flex flex-col gap-0.5">
+                  <Link
+                    href={link.href}
+                    onClick={onNavigate}
+                    className={`nav-side ${active ? "nav-side-active" : childActive ? "nav-side-section" : "nav-side-idle"}`}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    {link.label}
+                  </Link>
+                  {link.children?.map((child) => {
+                    const subActive = isLinkActive(pathname, child);
+                    return (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        onClick={onNavigate}
+                        className={`nav-side nav-side-sub ${subActive ? "nav-side-active" : "nav-side-idle"}`}
+                        aria-current={subActive ? "page" : undefined}
+                      >
+                        {child.label}
+                      </Link>
+                    );
+                  })}
+                </div>
               );
             })}
           </div>
