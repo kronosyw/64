@@ -1,22 +1,21 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { MonthNav } from "@/components/ads/MonthNav";
 import {
   Button,
   EmptyState,
   Message,
   PageHeader,
-  Panel,
   TableShell,
   TextInput,
   TextSelect,
 } from "@/components/ui";
 import { VaultSubnav } from "@/components/vault/VaultSubnav";
+import { shiftYearMonth } from "@/lib/ads-ui";
 import { VAULT_NAV_ITEMS } from "@/lib/vault-nav";
 
 const PAGE = VAULT_NAV_ITEMS.find((item) => item.href === "/vault/expenses")!;
-import { shiftYearMonth } from "@/lib/ads-ui";
 import {
   formatExpenseAmount,
   isoDateOnly,
@@ -58,6 +57,17 @@ type RowDraft = {
 };
 
 const cellInput = "min-h-8 py-1 text-xs";
+const quickInput = "min-h-8 w-full min-w-0 py-1 text-xs";
+const quickDateInput = `${quickInput} w-[8.25rem] shrink-0`;
+
+function QuickField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex shrink-0 flex-col gap-0.5">
+      <span className="text-[10px] font-medium text-muted">{label}</span>
+      {children}
+    </label>
+  );
+}
 
 function toRowDraft(row: Expense): RowDraft {
   return {
@@ -259,7 +269,7 @@ export default function VaultExpensesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={PAGE.label}
         description={`${PAGE.description} 리스트에서 바로 수정할 수 있습니다.`}
@@ -272,85 +282,174 @@ export default function VaultExpensesPage() {
 
       <VaultSubnav />
 
-      <Panel className="space-y-3 !p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-btn border border-line p-0.5 text-xs">
-            <button
-              type="button"
-              className={`rounded-[0.45rem] px-3 py-1.5 font-medium ${filterMode === "month" ? "bg-ink text-white" : "text-muted"}`}
-              onClick={() => setFilterMode("month")}
-            >
-              월별
-            </button>
-            <button
-              type="button"
-              className={`rounded-[0.45rem] px-3 py-1.5 font-medium ${filterMode === "range" ? "bg-ink text-white" : "text-muted"}`}
-              onClick={() => setFilterMode("range")}
-            >
-              기간
-            </button>
-          </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-panel border border-line bg-card px-2.5 py-2 text-xs">
+        <div className="flex rounded-[0.4rem] border border-line p-px">
+          <button
+            type="button"
+            className={`rounded-[0.35rem] px-2 py-1 font-medium ${filterMode === "month" ? "bg-ink text-white" : "text-muted"}`}
+            onClick={() => setFilterMode("month")}
+          >
+            월별
+          </button>
+          <button
+            type="button"
+            className={`rounded-[0.35rem] px-2 py-1 font-medium ${filterMode === "range" ? "bg-ink text-white" : "text-muted"}`}
+            onClick={() => setFilterMode("range")}
+          >
+            기간
+          </button>
+        </div>
 
-          {filterMode === "month" ? (
-            <MonthNav
-              year={year}
-              month={month}
-              onPrev={() => {
-                const next = shiftYearMonth(year, month, -1);
-                setYear(next.year);
-                setMonth(next.month);
-              }}
-              onNext={() => {
-                const next = shiftYearMonth(year, month, 1);
-                setYear(next.year);
-                setMonth(next.month);
-              }}
+        {filterMode === "month" ? (
+          <MonthNav
+            year={year}
+            month={month}
+            onPrev={() => {
+              const next = shiftYearMonth(year, month, -1);
+              setYear(next.year);
+              setMonth(next.month);
+            }}
+            onNext={() => {
+              const next = shiftYearMonth(year, month, 1);
+              setYear(next.year);
+              setMonth(next.month);
+            }}
+          />
+        ) : (
+          <div className="flex items-center gap-1">
+            <TextInput
+              type="date"
+              className="min-h-8 w-[8.5rem] py-1 text-xs"
+              value={rangeFrom}
+              onChange={(e) => setRangeFrom(e.target.value)}
+              aria-label="시작일"
             />
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <TextInput
-                type="date"
-                className="w-auto text-sm"
-                value={rangeFrom}
-                onChange={(e) => setRangeFrom(e.target.value)}
-              />
-              <span className="text-sm text-muted">~</span>
-              <TextInput
-                type="date"
-                className="w-auto text-sm"
-                value={rangeTo}
-                onChange={(e) => setRangeTo(e.target.value)}
-              />
-            </div>
-          )}
+            <span className="text-muted">~</span>
+            <TextInput
+              type="date"
+              className="min-h-8 w-[8.5rem] py-1 text-xs"
+              value={rangeTo}
+              onChange={(e) => setRangeTo(e.target.value)}
+              aria-label="종료일"
+            />
+          </div>
+        )}
 
-          {branches.length > 1 ? (
-            <TextSelect
-              className="ml-auto w-auto min-w-36 text-sm"
-              value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-            >
-              <option value="">전체 지점</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </TextSelect>
-          ) : null}
-        </div>
+        {branches.length > 1 ? (
+          <TextSelect
+            className="min-h-8 w-auto max-w-[9rem] py-1 text-xs"
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            aria-label="지점 필터"
+          >
+            <option value="">전체 지점</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </TextSelect>
+        ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-line bg-paper/60 px-3 py-2 text-sm">
-          <span className="text-muted">
-            {period.from} ~ {period.to} · {expenses.length}건
-          </span>
-          <span className={`font-semibold tabular-nums ${amountTone(totalAmount)}`}>
-            합계 {formatExpenseAmount(totalAmount)}원
-          </span>
-        </div>
-      </Panel>
+        <span className="ml-auto tabular-nums text-muted">
+          {expenses.length}건
+          <span className="mx-1 text-line">·</span>
+          <span className={`font-semibold ${amountTone(totalAmount)}`}>합계 {formatExpenseAmount(totalAmount)}원</span>
+        </span>
+      </div>
 
       {message ? <Message tone="ok">{message}</Message> : null}
+
+      <section className="overflow-x-auto rounded-panel border border-gold/35 bg-gold/10 px-2 py-2 shadow-[0_1px_0_rgba(12,35,64,0.04)]">
+        <form
+          id="expense-quick-add"
+          onSubmit={addQuick}
+          className="flex min-w-[52rem] flex-nowrap items-end gap-2"
+        >
+          <QuickField label="등록일">
+            <TextInput
+              type="date"
+              className={quickDateInput}
+              value={quick.registeredDate}
+              onChange={(e) => setQuick({ ...quick, registeredDate: e.target.value })}
+              aria-label="등록일"
+            />
+          </QuickField>
+          <QuickField label="사용일">
+            <TextInput
+              type="date"
+              className={quickDateInput}
+              value={quick.usageDate}
+              onChange={(e) => setQuick({ ...quick, usageDate: e.target.value })}
+              aria-label="사용일"
+            />
+          </QuickField>
+          {showBranchCol ? (
+            <QuickField label="지점">
+              <TextSelect
+                className={`${quickInput} w-[7.5rem]`}
+                value={quick.branchId}
+                onChange={(e) => setQuick({ ...quick, branchId: e.target.value })}
+                required
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </TextSelect>
+            </QuickField>
+          ) : null}
+          <QuickField label="항목">
+            <TextInput
+              className={`${quickInput} w-[5.5rem]`}
+              placeholder="항목"
+              value={quick.item}
+              onChange={(e) => setQuick({ ...quick, item: e.target.value })}
+            />
+          </QuickField>
+          <QuickField label="내역">
+            <TextInput
+              className={`${quickInput} w-[7rem]`}
+              placeholder="내역"
+              value={quick.detail}
+              onChange={(e) => setQuick({ ...quick, detail: e.target.value })}
+            />
+          </QuickField>
+          <QuickField label="금액">
+            <div className="flex w-[6.5rem] items-center gap-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-8 shrink-0 px-1.5 text-xs"
+                onClick={flipQuickAmount}
+                title="입금·출금 부호 반전"
+              >
+                ±
+              </Button>
+              <TextInput
+                className={`${quickInput} tabular-nums`}
+                placeholder="금액"
+                value={quick.amount}
+                onChange={(e) => setQuick({ ...quick, amount: e.target.value })}
+                inputMode="numeric"
+              />
+            </div>
+          </QuickField>
+          <QuickField label="비고">
+            <TextInput
+              className={`${quickInput} w-[5.5rem]`}
+              placeholder="비고"
+              value={quick.memo}
+              onChange={(e) => setQuick({ ...quick, memo: e.target.value })}
+            />
+          </QuickField>
+          <Button type="submit" size="sm" className="mb-px shrink-0" disabled={loading || !quick.branchId}>
+            추가
+          </Button>
+        </form>
+      </section>
 
       <TableShell>
         <div className="overflow-x-auto">
@@ -373,73 +472,6 @@ export default function VaultExpensesPage() {
                 <th className="px-2 py-2 min-w-[8rem]">내역</th>
                 <th className="px-2 py-2 w-28">금액</th>
                 <th className="px-2 py-2 min-w-[6rem]">비고</th>
-              </tr>
-              <tr className="border-t border-line bg-gold/10">
-                <td className="px-2 py-2" colSpan={showBranchCol ? 8 : 7}>
-                  <form onSubmit={addQuick} className="flex flex-wrap items-center gap-1.5">
-                    <TextInput
-                      type="date"
-                      className={`${cellInput} w-[7.5rem]`}
-                      value={quick.registeredDate}
-                      onChange={(e) => setQuick({ ...quick, registeredDate: e.target.value })}
-                      title="등록일"
-                    />
-                    <TextInput
-                      type="date"
-                      className={`${cellInput} w-[7.5rem]`}
-                      value={quick.usageDate}
-                      onChange={(e) => setQuick({ ...quick, usageDate: e.target.value })}
-                      title="사용일"
-                    />
-                    {showBranchCol ? (
-                      <TextSelect
-                        className={`${cellInput} w-24`}
-                        value={quick.branchId}
-                        onChange={(e) => setQuick({ ...quick, branchId: e.target.value })}
-                        required
-                      >
-                        {branches.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name}
-                          </option>
-                        ))}
-                      </TextSelect>
-                    ) : null}
-                    <TextInput
-                      className={`${cellInput} min-w-[5rem] flex-1`}
-                      placeholder="항목"
-                      value={quick.item}
-                      onChange={(e) => setQuick({ ...quick, item: e.target.value })}
-                    />
-                    <TextInput
-                      className={`${cellInput} min-w-[6rem] flex-[1.5]`}
-                      placeholder="내역"
-                      value={quick.detail}
-                      onChange={(e) => setQuick({ ...quick, detail: e.target.value })}
-                    />
-                    <div className="flex items-center gap-0.5">
-                      <Button type="button" variant="ghost" size="sm" className="min-h-8 px-2 text-xs" onClick={flipQuickAmount}>
-                        ±
-                      </Button>
-                      <TextInput
-                        className={`${cellInput} w-24 tabular-nums`}
-                        placeholder="금액"
-                        value={quick.amount}
-                        onChange={(e) => setQuick({ ...quick, amount: e.target.value })}
-                        inputMode="numeric"
-                      />
-                    </div>
-                    <TextInput
-                      className={`${cellInput} min-w-[5rem] flex-1`}
-                      placeholder="비고"
-                      value={quick.memo}
-                      onChange={(e) => setQuick({ ...quick, memo: e.target.value })}
-                    />
-                    <Button type="submit" size="sm" className="min-h-8 shrink-0" disabled={loading || !quick.branchId}>
-                      추가
-                    </Button>
-                  </form>
-                </td>
               </tr>
             </thead>
             <tbody>
@@ -539,7 +571,7 @@ export default function VaultExpensesPage() {
       </TableShell>
 
       {!expenses.length ? (
-        <EmptyState>표시할 내역이 없습니다. 맨 위 한 줄 입력란에서 추가하세요.</EmptyState>
+        <EmptyState>표시할 내역이 없습니다. 위 입력줄에서 추가하세요.</EmptyState>
       ) : null}
 
     </div>
