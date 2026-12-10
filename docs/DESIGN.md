@@ -27,10 +27,14 @@
 글자     text-foreground  text-muted  text-white(on primary)
 테두리   border-line
 액센트   bg-ink  bg-gold  text-ink  text-gold
+페이지   desk-page  desk-main  desk-page-header
+입력     desk-control  desk-composer
+필터     desk-filter-bar  desk-segment-*
 칩       desk-chip / desk-chip-active
-패널     desk-panel
+패널     desk-panel  desk-card  desk-table-shell
+테이블   desk-table  desk-table-scroll
 내비     nav-side / nav-side-active / nav-side-idle
-셸       app-sidebar  app-topbar
+셸       app-sidebar  app-topbar  desk-auth-card
 ```
 
 ---

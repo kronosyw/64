@@ -439,7 +439,7 @@ export default function EmployeesPage() {
   }, [employees]);
 
   return (
-    <div className="space-y-6">
+    <div className="desk-page">
       <PageHeader
         title="직원 관리"
         description="직원·파트는 지점+이름+비밀번호로 로그인합니다. 같은 지점 내 이름은 중복될 수 없습니다."

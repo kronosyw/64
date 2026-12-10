@@ -120,7 +120,7 @@ export default function BoardPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="desk-page">
       <PageHeader
         title="게시판"
         description="지점별로 보고, 공지는 탭 위에 고정됩니다."
@@ -143,9 +143,7 @@ export default function BoardPage() {
         {posts.map((post) => (
           <article
             key={post.id}
-            className={`rounded-panel border bg-card p-4 shadow-[0_1px_0_rgba(12,35,64,0.04)] ${
-              post.isNotice ? "border-gold" : "border-line"
-            }`}
+            className={`desk-card ${post.isNotice ? "border-gold/60" : ""}`}
           >
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {post.isNotice ? <Badge tone="gold">공지</Badge> : null}

@@ -309,7 +309,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <main className={`mx-auto w-full flex-1 px-4 py-6 ${mainMaxWidth}`}>
+        <main className={`desk-main ${mainMaxWidth}`}>
           {children}
         </main>
       </div>

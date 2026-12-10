@@ -176,7 +176,7 @@ export default function VaultPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="desk-page">
       <PageHeader
         title={PAGE.label}
         description={`${PAGE.description} 최고관리자는 전체를 봅니다.`}
@@ -212,7 +212,7 @@ export default function VaultPage() {
           const images = record.files.filter((f) => f.kind === "IMAGE");
           const files = record.files.filter((f) => f.kind !== "IMAGE");
           return (
-            <article key={record.id} className="rounded-panel border border-line bg-card p-4 shadow-[0_1px_0_rgba(12,35,64,0.04)]">
+            <article key={record.id} className="desk-card">
               <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="mb-1 flex flex-wrap items-center gap-2">

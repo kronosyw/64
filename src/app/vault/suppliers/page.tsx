@@ -141,7 +141,7 @@ export default function PurchaseSuppliersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="desk-page">
       <PageHeader
         title={PAGE.label}
         description={PAGE.description}

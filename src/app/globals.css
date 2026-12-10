@@ -21,9 +21,10 @@
   --radius-btn: 0.625rem;
   --radius-panel: 1.125rem;
 
-  --shadow-desk: 0 1px 2px rgba(26, 86, 219, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+  --shadow-desk: 0 1px 2px rgba(26, 86, 219, 0.05), 0 6px 20px rgba(15, 23, 42, 0.04);
   --shadow-lift: 0 18px 48px rgba(15, 23, 42, 0.12);
-  --shadow-inset-paper: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-inset-paper: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-sidebar: 1px 0 0 rgba(226, 232, 242, 1), 4px 0 24px rgba(15, 23, 42, 0.03);
 }
 
 @layer base {
@@ -48,12 +49,132 @@
 }
 
 @layer components {
+  .desk-page {
+    @apply space-y-4;
+  }
+
+  .desk-page-header {
+    @apply mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line/80 pb-4;
+  }
+
+  .desk-page-title {
+    @apply text-2xl font-bold tracking-tight text-balance text-foreground;
+  }
+
+  .desk-page-desc {
+    @apply mt-1 max-w-2xl text-sm leading-relaxed text-muted;
+  }
+
+  .desk-main {
+    @apply mx-auto w-full flex-1 px-4 py-5 sm:px-5 sm:py-6;
+  }
+
   .desk-panel {
     @apply rounded-panel border border-line bg-card shadow-desk;
   }
 
+  .desk-panel-head {
+    @apply flex flex-wrap items-start justify-between gap-3 border-b border-line/80 bg-paper/40 px-4 py-3;
+  }
+
+  .desk-card {
+    @apply rounded-panel border border-line bg-card p-4 shadow-desk;
+  }
+
+  .desk-filter-bar {
+    @apply flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-panel border border-line bg-card px-3 py-2 text-xs shadow-desk;
+  }
+
+  .desk-composer {
+    @apply overflow-x-auto rounded-panel border border-gold/35 bg-gradient-to-r from-gold/15 via-gold/8 to-card px-3 py-2.5 shadow-desk;
+  }
+
+  .desk-segment {
+    @apply flex shrink-0 rounded-btn border border-line bg-paper/90 p-0.5;
+  }
+
+  .desk-segment-btn {
+    @apply rounded-[0.45rem] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/80;
+  }
+
+  .desk-segment-active {
+    @apply bg-ink text-white shadow-sm;
+  }
+
+  .desk-segment-idle {
+    @apply text-muted hover:text-foreground;
+  }
+
+  .desk-control {
+    @apply w-full rounded-btn border border-line bg-card px-3 py-2 text-sm text-foreground shadow-inset-paper outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-ink/40 focus:ring-2 focus:ring-ink/15 disabled:cursor-not-allowed disabled:bg-paper disabled:opacity-60;
+  }
+
+  .desk-control-compact {
+    @apply min-h-8 py-1.5 text-xs;
+  }
+
+  .desk-empty {
+    @apply rounded-panel border border-dashed border-line/90 bg-card/80 px-6 py-12 text-center text-sm text-muted shadow-desk;
+  }
+
+  .desk-message {
+    @apply rounded-btn border px-3 py-2 text-sm;
+  }
+
+  .desk-message-muted {
+    @apply border-line bg-card text-muted;
+  }
+
+  .desk-message-danger {
+    @apply border-danger/25 bg-danger/5 text-danger;
+  }
+
+  .desk-message-ok {
+    @apply border-ink/20 bg-ink/5 text-ink;
+  }
+
+  .desk-stat {
+    @apply rounded-btn border border-line bg-gradient-to-br from-card to-paper px-3.5 py-3 shadow-desk;
+  }
+
+  .desk-table-shell {
+    @apply overflow-hidden rounded-panel border border-line bg-card shadow-desk;
+  }
+
+  .desk-table-scroll {
+    @apply overflow-x-auto;
+  }
+
+  .desk-table {
+    @apply w-full text-sm;
+  }
+
+  .desk-table thead {
+    @apply bg-paper/90 text-left text-xs text-muted;
+  }
+
+  .desk-table th {
+    @apply px-3 py-2.5 font-medium;
+  }
+
+  .desk-table tbody tr {
+    @apply border-t border-line/90 transition-colors hover:bg-paper/50;
+  }
+
+  .desk-table td {
+    @apply px-2 py-1.5 align-middle;
+  }
+
+  .desk-auth-shell {
+    @apply relative flex min-h-screen items-center justify-center px-4 py-12;
+  }
+
+  .desk-auth-card {
+    @apply relative w-full max-w-md overflow-hidden rounded-panel border border-line bg-card shadow-lift;
+  }
+
   .desk-toolbar {
-    @apply flex flex-wrap items-center gap-1 rounded-btn border border-line bg-card p-1 shadow-sm;
+    @apply flex flex-wrap items-center gap-1 rounded-btn border border-line bg-card p-1 shadow-desk;
   }
 
   .desk-chip {
@@ -71,6 +192,7 @@
 
   .app-sidebar {
     @apply flex h-full flex-col border-r border-line bg-card;
+    box-shadow: var(--shadow-sidebar);
   }
 
   .app-topbar {
@@ -87,7 +209,7 @@
   }
 
   .nav-group-label {
-    @apply mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted/80;
+    @apply mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-muted;
   }
 
   .nav-side {

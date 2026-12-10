@@ -41,7 +41,7 @@ export default function StatisticsPage() {
   }, [branchId, year, month]);
 
   return (
-    <div className="space-y-6">
+    <div className="desk-page">
       <PageHeader
         title="통계"
         actions={

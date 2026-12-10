@@ -269,7 +269,7 @@ export default function VaultExpensesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="desk-page">
       <PageHeader
         title={PAGE.label}
         description={`${PAGE.description} 리스트에서 바로 수정할 수 있습니다.`}
@@ -282,18 +282,18 @@ export default function VaultExpensesPage() {
 
       <VaultSubnav />
 
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-panel border border-line bg-card px-2.5 py-2 text-xs">
-        <div className="flex rounded-[0.4rem] border border-line p-px">
+      <div className="desk-filter-bar">
+        <div className="desk-segment">
           <button
             type="button"
-            className={`rounded-[0.35rem] px-2 py-1 font-medium ${filterMode === "month" ? "bg-ink text-white" : "text-muted"}`}
+            className={`desk-segment-btn ${filterMode === "month" ? "desk-segment-active" : "desk-segment-idle"}`}
             onClick={() => setFilterMode("month")}
           >
             월별
           </button>
           <button
             type="button"
-            className={`rounded-[0.35rem] px-2 py-1 font-medium ${filterMode === "range" ? "bg-ink text-white" : "text-muted"}`}
+            className={`desk-segment-btn ${filterMode === "range" ? "desk-segment-active" : "desk-segment-idle"}`}
             onClick={() => setFilterMode("range")}
           >
             기간
@@ -360,7 +360,7 @@ export default function VaultExpensesPage() {
 
       {message ? <Message tone="ok">{message}</Message> : null}
 
-      <section className="overflow-x-auto rounded-panel border border-gold/35 bg-gold/10 px-2 py-2 shadow-[0_1px_0_rgba(12,35,64,0.04)]">
+      <section className="desk-composer">
         <form
           id="expense-quick-add"
           onSubmit={addQuick}
@@ -452,9 +452,9 @@ export default function VaultExpensesPage() {
       </section>
 
       <TableShell>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-sm">
-            <thead className="bg-paper text-left text-xs text-muted">
+        <div className="desk-table-scroll">
+          <table className="desk-table min-w-[960px]">
+            <thead>
               <tr>
                 <th className="w-10 px-2 py-2">
                   <input

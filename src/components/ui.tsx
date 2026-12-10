@@ -20,10 +20,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
+    <div className="desk-page-header">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-balance text-foreground">{title}</h1>
-        {description ? <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p> : null}
+        <h1 className="desk-page-title">{title}</h1>
+        {description ? <p className="desk-page-desc">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -46,7 +46,7 @@ export function Panel({
   return (
     <section className="desk-panel overflow-hidden">
       {title || actions ? (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-paper/50 px-4 py-3">
+        <div className="desk-panel-head">
           <div className="min-w-0">
             {title ? <h2 className="font-semibold text-foreground">{title}</h2> : null}
             {description ? <p className="mt-0.5 text-sm text-muted">{description}</p> : null}
@@ -146,19 +146,16 @@ export function Field({
   );
 }
 
-const controlClass =
-  "w-full rounded-btn border border-line bg-card px-3 py-2 text-sm text-foreground shadow-inset-paper outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-ink/45 focus:ring-2 focus:ring-ink/20 disabled:cursor-not-allowed disabled:bg-paper disabled:opacity-60";
-
 export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cx(controlClass, className)} />;
+  return <input {...props} className={cx("desk-control", className)} />;
 }
 
 export function TextSelect({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cx(controlClass, "pr-8", className)} />;
+  return <select {...props} className={cx("desk-control", "pr-8", className)} />;
 }
 
 export function TextTextarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={cx(controlClass, "min-h-24 resize-y", className)} />;
+  return <textarea {...props} className={cx("desk-control", "min-h-24 resize-y", className)} />;
 }
 
 export function CheckLabel({
@@ -263,24 +260,20 @@ export function Modal({
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return (
-    <div className="rounded-panel border border-dashed border-line bg-card px-6 py-12 text-center text-sm text-muted shadow-desk">
-      {children}
-    </div>
-  );
+  return <div className="desk-empty">{children}</div>;
 }
 
 export function Message({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "danger" | "ok" }) {
   const tones = {
-    muted: "border-line bg-card text-muted",
-    danger: "border-danger/25 bg-danger/5 text-danger",
-    ok: "border-ink/20 bg-ink/5 text-ink",
+    muted: "desk-message-muted",
+    danger: "desk-message-danger",
+    ok: "desk-message-ok",
   };
-  return <p className={cx("rounded-btn border px-3 py-2 text-sm", tones[tone])}>{children}</p>;
+  return <p className={cx("desk-message", tones[tone])}>{children}</p>;
 }
 
-export function TableShell({ children }: { children: ReactNode }) {
-  return <div className="desk-panel overflow-hidden">{children}</div>;
+export function TableShell({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("desk-table-shell", className)}>{children}</div>;
 }
 
 export function StatGrid({
@@ -299,10 +292,7 @@ export function StatGrid({
   return (
     <div className={grid}>
       {items.map((item) => (
-        <div
-          key={item.label}
-          className="rounded-btn border border-line bg-gradient-to-br from-card to-paper px-3.5 py-3 shadow-desk"
-        >
+        <div key={item.label} className="desk-stat">
           <p className="text-[11px] font-medium text-muted">{item.label}</p>
           <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-foreground">{item.value}</p>
           {item.hint ? <p className="mt-0.5 text-[11px] text-muted">{item.hint}</p> : null}

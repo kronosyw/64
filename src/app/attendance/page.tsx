@@ -79,7 +79,7 @@ export default function AttendancePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="desk-page">
       <PageHeader
         title="근태"
         actions={

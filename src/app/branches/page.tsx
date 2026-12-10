@@ -49,7 +49,7 @@ export default function BranchesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="desk-page">
       <PageHeader title="지점 관리" />
 
       <Panel>

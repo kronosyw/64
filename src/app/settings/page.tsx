@@ -26,7 +26,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
+    <div className="desk-page mx-auto max-w-lg">
       <PageHeader title="설정" description="계정 설정을 여기서 관리합니다." />
       <Panel>
         <form onSubmit={onSubmit} className="space-y-3">

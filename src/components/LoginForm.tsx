@@ -40,13 +40,13 @@ export function LoginForm() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
+    <div className="desk-auth-shell">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(232,163,23,0.14),transparent_42%),radial-gradient(ellipse_at_90%_10%,rgba(26,86,219,0.12),transparent_40%)]"
       />
 
-      <div className="relative w-full max-w-md overflow-hidden rounded-panel border border-line bg-card shadow-lift">
+      <div className="desk-auth-card">
         <div className="flex flex-col items-center px-6 pb-2 pt-9 text-center">
           <BrandMark size={56} />
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">관리자 로그인</h1>
