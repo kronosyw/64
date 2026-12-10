@@ -14,6 +14,7 @@ import {
   TextSelect,
   TextTextarea,
 } from "@/components/ui";
+import { VaultSubnav } from "@/components/vault/VaultSubnav";
 import { formatBytes, VAULT_MAX_FILE_BYTES } from "@/lib/vault";
 
 type Branch = { id: number; name: string };
@@ -182,6 +183,8 @@ export default function VaultPage() {
           </Button>
         }
       />
+
+      <VaultSubnav />
 
       <Panel className="flex flex-wrap items-end gap-2">
         <Field label="검색" className="min-w-56 flex-1">

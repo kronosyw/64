@@ -91,6 +91,7 @@ model Branch {
   shifts            BranchShift[]
   boardPosts        BoardPostBranch[]
   infoRecords       InfoRecord[]
+  purchaseSuppliers PurchaseSupplier[]
 
   @@map("branches")
 }
@@ -483,4 +484,21 @@ model InfoFile {
 
   @@index([recordId])
   @@map("info_files")
+}
+
+model PurchaseSupplier {
+  id            Int      @id @default(autoincrement())
+  branchId      Int      @map("branch_id")
+  name          String?
+  loginId       String?  @map("login_id")
+  loginPassword String?  @map("login_password")
+  phone         String?
+  content       String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, updatedAt])
+  @@map("purchase_suppliers")
 }
