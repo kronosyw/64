@@ -476,12 +476,14 @@ function EditableSectionTable({
   items,
   showDisplay,
   onChange,
+  onRemove,
 }: {
   title: string;
   tone: string;
   items: PayrollItem[];
   showDisplay: "PRE_TAX" | "POST_TAX";
   onChange: (id: number, patch: Partial<PayrollItem>) => void;
+  onRemove?: (id: number, employeeName: string) => void;
 }) {
   const total = items.reduce((sum, i) => sum + (showDisplay === "PRE_TAX" ? i.totalPay : i.netPay), 0);
 
@@ -505,6 +507,7 @@ function EditableSectionTable({
               <th className={LEDGER_TH}>{showDisplay === "PRE_TAX" ? "세전" : "세후"}</th>
               <th className={LEDGER_TH}>공제</th>
               <th className={`${LEDGER_TH} no-print`}>계좌</th>
+              {onRemove ? <th className={`${LEDGER_TH} no-print w-14 text-center`}>삭제</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -700,12 +703,25 @@ function EditableSectionTable({
                       ? `${i.bankName ?? ""} ${i.accountNumber ?? ""}`.trim()
                       : "미등록"}
                   </td>
+                  {onRemove ? (
+                    <td className={`${LEDGER_TD} no-print text-center`}>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        className="min-h-7 px-2 text-[0.65rem]"
+                        onClick={() => onRemove(i.id, i.employeeName)}
+                      >
+                        삭제
+                      </Button>
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
             {!items.length ? (
               <tr>
-                <td colSpan={10} className="px-3 py-6 text-center text-muted">
+                <td colSpan={onRemove ? 11 : 10} className="px-3 py-6 text-center text-muted">
                   해당 인원이 없습니다.
                 </td>
               </tr>
@@ -720,6 +736,7 @@ function EditableSectionTable({
                   {items.reduce((s, row) => s + row.taxAmount, 0).toLocaleString()}
                 </td>
                 <td className="no-print" />
+                {onRemove ? <td className="no-print" /> : null}
               </tr>
             ) : null}
           </tbody>
@@ -938,6 +955,25 @@ export default function PayrollPage() {
     } else {
       setMessage(data.message || "추가 지급 저장 실패");
     }
+  }
+
+  async function removeDraftItem(itemId: number, employeeName: string) {
+    if (!selected || selected.status !== "DRAFT") return;
+    if (!confirm(`「${employeeName}」 항목을 급여대장에서 삭제할까요?`)) return;
+    setMessage("");
+    const res = await fetch("/api/payroll", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: selected.id, deleteItemIds: [itemId] }),
+    });
+    const data = await res.json();
+    if (!data.success) {
+      setMessage(data.message || "항목 삭제 실패");
+      return;
+    }
+    setSelected(data.payroll);
+    setMessage(`${employeeName} 항목을 삭제했습니다.`);
+    if (branchId) loadList(branchId);
   }
 
   async function addEmployeesToPayroll(employeeIds: number[]) {
@@ -1309,6 +1345,7 @@ export default function PayrollPage() {
                 items={grouped.four}
                 showDisplay={taxType}
                 onChange={patchDraftItem}
+                onRemove={removeDraftItem}
               />
               <EditableSectionTable
                 title="2. 사업소득자 (3.3%)"
@@ -1316,6 +1353,7 @@ export default function PayrollPage() {
                 items={grouped.three}
                 showDisplay={taxType}
                 onChange={patchDraftItem}
+                onRemove={removeDraftItem}
               />
               <EditableSectionTable
                 title="3. 일용직"
@@ -1323,6 +1361,7 @@ export default function PayrollPage() {
                 items={grouped.daily}
                 showDisplay={taxType}
                 onChange={patchDraftItem}
+                onRemove={removeDraftItem}
               />
             </>
           ) : (

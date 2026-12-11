@@ -160,6 +160,23 @@ export async function PATCH(req: NextRequest) {
       return jsonError("세무 급여대장을 저장한 뒤 지급완료 처리하세요.");
     }
 
+    if (Array.isArray(body.deleteItemIds) && body.deleteItemIds.length) {
+      if (existing.status !== PayrollStatus.DRAFT) {
+        return jsonError("작성중일 때만 항목을 삭제할 수 있습니다.");
+      }
+      const deleteIds = (body.deleteItemIds as unknown[])
+        .map((raw) => Number(raw))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      if (deleteIds.length) {
+        await prisma.payrollExtraPayment.deleteMany({
+          where: { payrollItem: { payrollId: id, id: { in: deleteIds } } },
+        });
+        await prisma.payrollItem.deleteMany({
+          where: { payrollId: id, id: { in: deleteIds } },
+        });
+      }
+    }
+
     if (Array.isArray(body.officialItems)) {
       if (existing.status !== PayrollStatus.DONE) {
         return jsonError("작성완료 상태에서만 세무 급여대장을 입력할 수 있습니다.");
