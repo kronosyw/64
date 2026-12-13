@@ -12,6 +12,8 @@ export type NavSection = {
   id: string;
   label: string;
   links: NavLink[];
+  /** false면 항상 펼침(접기 UI 없음). 기본 true */
+  collapsible?: boolean;
 };
 
 export type NavGroup = {
@@ -58,6 +60,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         id: "vault",
         label: "자료실",
+        collapsible: false,
         links: VAULT_NAV_ITEMS.map((item) => ({
           href: item.href,
           label: item.label,
@@ -68,6 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         id: "branch",
         label: "지점",
+        collapsible: false,
         links: [
           { href: "/my-branch", label: "내 지점 정보", roles: ["SUPERADMIN", "OWNER"] },
           { href: "/branches", label: "지점 관리", roles: ["SUPERADMIN", "OWNER"] },

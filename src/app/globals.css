@@ -224,6 +224,14 @@
     @apply mt-0.5;
   }
 
+  .nav-section-label {
+    @apply px-2 py-0.5 text-[10px] font-semibold tracking-wide text-muted;
+  }
+
+  .nav-section-label-active {
+    @apply text-ink/80;
+  }
+
   .nav-section-toggle {
     @apply flex w-full items-center justify-between gap-1 rounded-btn px-2 py-1.5 text-left text-[13px] font-semibold text-ink/90 transition-colors;
     @apply hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/80;

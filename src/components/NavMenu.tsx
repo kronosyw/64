@@ -50,6 +50,7 @@ export function NavMenu({
     const next: Record<string, boolean> = {};
     for (const group of groups) {
       for (const section of group.sections ?? []) {
+        if (section.collapsible === false) continue;
         const key = `${group.id}:${section.id}`;
         next[key] = sectionHasActivePath(pathname, section);
       }
@@ -111,6 +112,29 @@ export function NavMenu({
                   const link = section.links[0];
                   return (
                     <NavLeaf key={sectionKey} link={link} pathname={pathname} onNavigate={onNavigate} />
+                  );
+                }
+
+                if (section.collapsible === false) {
+                  return (
+                    <div key={sectionKey} className="nav-section">
+                      <p
+                        className={`nav-section-label ${sectionActive ? "nav-section-label-active" : ""}`}
+                      >
+                        {section.label}
+                      </p>
+                      <div className="nav-section-links flex flex-col gap-px">
+                        {section.links.map((link) => (
+                          <NavLeaf
+                            key={link.href}
+                            link={link}
+                            pathname={pathname}
+                            onNavigate={onNavigate}
+                            sub
+                          />
+                        ))}
+                      </div>
+                    </div>
                   );
                 }
 
