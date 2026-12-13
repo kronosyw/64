@@ -58,7 +58,7 @@ export async function middleware(req: NextRequest) {
   }
 
   const opsOnly = ["/branches", "/employees", "/attendance", "/payroll", "/statistics", "/ads"];
-  const ownerOnly = ["/branches", "/vault"];
+  const ownerOnly = ["/branches", "/vault", "/my-branch"];
 
   if (
     token &&

@@ -50,7 +50,7 @@ export default function BranchesPage() {
 
   return (
     <div className="desk-page">
-      <PageHeader title="지점 관리" />
+      <PageHeader title="지점 관리" description="신규 지점 등록과 비활성화입니다. 사업자·서류는 내 지점 정보에서 관리합니다." />
 
       <Panel>
         <form onSubmit={onSubmit} className="space-y-3">

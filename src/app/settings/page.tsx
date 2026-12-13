@@ -27,7 +27,7 @@ export default function SettingsPage() {
 
   return (
     <div className="desk-page mx-auto max-w-lg">
-      <PageHeader title="설정" description="계정 설정을 여기서 관리합니다." />
+      <PageHeader title="비밀번호 변경" description="로그인 비밀번호를 변경합니다." />
       <Panel>
         <form onSubmit={onSubmit} className="space-y-3">
           <h2 className="font-semibold text-ink">비밀번호 변경</h2>

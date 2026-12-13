@@ -63,12 +63,17 @@ const NAV_GROUPS: NavGroup[] = [
     })),
   },
   {
-    id: "admin",
-    label: "관리",
+    id: "branch",
+    label: "지점",
     links: [
-      { href: "/branches", label: "지점", roles: ["SUPERADMIN", "OWNER"] },
-      { href: "/settings", label: "설정", roles: ["SUPERADMIN", "OWNER", "MANAGER"] },
+      { href: "/my-branch", label: "내 지점 정보", roles: ["SUPERADMIN", "OWNER"] },
+      { href: "/branches", label: "지점 관리", roles: ["SUPERADMIN", "OWNER"] },
     ],
+  },
+  {
+    id: "account",
+    label: "계정",
+    links: [{ href: "/settings", label: "비밀번호 변경", roles: ["SUPERADMIN", "OWNER", "MANAGER"] }],
   },
 ];
 
