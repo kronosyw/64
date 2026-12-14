@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Badge,
   Button,
@@ -50,6 +51,7 @@ import {
   toDateInput,
 } from "@/lib/hr";
 import { canPickPayrollEmployeesWide } from "@/lib/roles";
+import { PayrollShareButtons } from "@/components/payroll/PayrollShareButtons";
 
 type PayrollItem = {
   id: number;
@@ -746,7 +748,13 @@ function EditableSectionTable({
   );
 }
 
-export default function PayrollPage() {
+function PayrollPageContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const payrollIdParam = searchParams.get("id");
+  const branchIdParam = searchParams.get("branchId");
+
   const [branches, setBranches] = useState<AdsBranch[]>([]);
   const [branchId, setBranchId] = useState<number | null>(null);
   const [list, setList] = useState<Payroll[]>([]);
@@ -767,6 +775,20 @@ export default function PayrollPage() {
   const [addingEmployees, setAddingEmployees] = useState(false);
   const [payrollPickerRole, setPayrollPickerRole] = useState("");
 
+  const syncPayrollUrl = useCallback(
+    (next: { branchId?: number | null; payrollId?: number | null }) => {
+      const params = new URLSearchParams(searchParams.toString());
+      const bid = next.branchId !== undefined ? next.branchId : branchId;
+      if (bid) params.set("branchId", String(bid));
+      else params.delete("branchId");
+      if (next.payrollId) params.set("id", String(next.payrollId));
+      else if (next.payrollId === null) params.delete("id");
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [branchId, pathname, router, searchParams],
+  );
+
   async function init() {
     const now = new Date();
     setYear(now.getFullYear());
@@ -780,7 +802,13 @@ export default function PayrollPage() {
       }));
       setBranches(list);
       if (list.length) {
-        setBranchId((prev) => (prev && list.some((b) => b.id === prev) ? prev : list[0].id));
+        const fromUrl = branchIdParam ? Number(branchIdParam) : NaN;
+        const preferred =
+          Number.isFinite(fromUrl) && list.some((b) => b.id === fromUrl) ? fromUrl : null;
+        setBranchId((prev) => {
+          if (preferred !== null) return preferred;
+          return prev && list.some((b) => b.id === prev) ? prev : list[0].id;
+        });
       }
     }
   }
@@ -798,6 +826,20 @@ export default function PayrollPage() {
   useEffect(() => {
     if (branchId) loadList(branchId);
   }, [branchId]);
+
+  useEffect(() => {
+    const pid = payrollIdParam ? Number(payrollIdParam) : NaN;
+    if (!Number.isFinite(pid) || pid <= 0 || !branchId) return;
+    if (selected?.id === pid) return;
+    void (async () => {
+      const res = await fetch(`/api/payroll?branchId=${branchId}&id=${pid}`);
+      const data = await res.json();
+      if (data.success) {
+        setSelected(data.payroll);
+        setTaxType(data.payroll.taxType || "PRE_TAX");
+      }
+    })();
+  }, [payrollIdParam, branchId, selected?.id]);
 
   useEffect(() => {
     if (!selected || selected.status !== "DRAFT") {
@@ -1059,6 +1101,7 @@ export default function PayrollPage() {
     if (data.success) {
       setSelected(data.payroll);
       setTaxType(data.payroll.taxType || "PRE_TAX");
+      syncPayrollUrl({ payrollId: data.payroll.id });
       setMessage("급여대장을 생성/갱신했습니다.");
       loadList(branchId);
     } else {
@@ -1067,11 +1110,15 @@ export default function PayrollPage() {
   }
 
   async function openPayroll(id: number) {
-    const res = await fetch(`/api/payroll?id=${id}`);
+    const q = branchId ? `branchId=${branchId}&` : "";
+    const res = await fetch(`/api/payroll?${q}id=${id}`);
     const data = await res.json();
     if (data.success) {
       setSelected(data.payroll);
       setTaxType(data.payroll.taxType || "PRE_TAX");
+      const ledgerBranchId = data.payroll.branchId ?? data.payroll.branch?.id ?? branchId;
+      if (ledgerBranchId && ledgerBranchId !== branchId) setBranchId(ledgerBranchId);
+      syncPayrollUrl({ branchId: ledgerBranchId, payrollId: id });
     }
   }
 
@@ -1113,7 +1160,10 @@ export default function PayrollPage() {
       setMessage(data.message || "삭제 실패");
       return;
     }
-    if (selected?.id === id) setSelected(null);
+    if (selected?.id === id) {
+      setSelected(null);
+      syncPayrollUrl({ payrollId: null });
+    }
     if (branchId) loadList(branchId);
     setMessage("급여대장을 삭제했습니다.");
   }
@@ -1199,6 +1249,7 @@ export default function PayrollPage() {
               setBranchId(id);
               setSelected(null);
               setMessage("");
+              syncPayrollUrl({ branchId: id, payrollId: null });
             }}
           />
         </div>
@@ -1302,7 +1353,16 @@ export default function PayrollPage() {
                 ) : null}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-start justify-end gap-2">
+              <PayrollShareButtons
+                target={{
+                  id: selected.id,
+                  branchId: selected.branchId ?? selected.branch?.id ?? branchId ?? 0,
+                  year: selected.year,
+                  month: selected.month,
+                  branchName: selected.branch?.name,
+                }}
+              />
               {isLedgerDraft ? (
                 <Button type="button" size="sm" onClick={saveDraftItems} disabled={saving}>
                   {saving ? "저장 중…" : "항목 저장"}
@@ -1471,5 +1531,13 @@ export default function PayrollPage() {
         </>
       ) : null}
     </div>
+  );
+}
+
+export default function PayrollPage() {
+  return (
+    <Suspense fallback={<div className="desk-page-desc p-4">급여대장 불러오는 중…</div>}>
+      <PayrollPageContent />
+    </Suspense>
   );
 }
