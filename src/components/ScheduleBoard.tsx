@@ -20,6 +20,7 @@ import {
   Panel,
   TextInput,
   TextSelect,
+  TextTextarea,
 } from "@/components/ui";
 
 type Schedule = {
@@ -143,6 +144,9 @@ export function ScheduleBoard({
   }>({ name: "", startTime: "10:00", endTime: "16:00", isOff: false, color: SHIFT_COLORS[0] });
   const [editingShift, setEditingShift] = useState<Shift | null>(null);
   const [memoContent, setMemoContent] = useState("");
+  const [editingMemoId, setEditingMemoId] = useState<number | null>(null);
+  const [editingMemoContent, setEditingMemoContent] = useState("");
+  const [memoSaving, setMemoSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [selectedDay, setSelectedDay] = useState(1);
   const [today, setToday] = useState<number | null>(null);
@@ -395,17 +399,71 @@ export function ScheduleBoard({
   }
 
   async function createMemo() {
+    const content = memoContent.trim();
+    if (!content) {
+      setMessage("메모 내용을 입력하세요.");
+      return;
+    }
+    setMemoSaving(true);
     const res = await fetch("/api/memos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ branchId, content: memoContent }),
+      body: JSON.stringify({ branchId, content }),
     });
     const data = await res.json();
+    setMemoSaving(false);
     if (data.success) {
       setMemoContent("");
       load();
     } else {
       setMessage(data.message || "메모 실패");
+    }
+  }
+
+  function startEditMemo(memo: Memo) {
+    setEditingMemoId(memo.id);
+    setEditingMemoContent(memo.content);
+  }
+
+  function cancelEditMemo() {
+    setEditingMemoId(null);
+    setEditingMemoContent("");
+  }
+
+  async function saveEditMemo() {
+    if (editingMemoId == null) return;
+    const content = editingMemoContent.trim();
+    if (!content) {
+      setMessage("메모 내용을 입력하세요.");
+      return;
+    }
+    setMemoSaving(true);
+    const res = await fetch("/api/memos", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: editingMemoId, content }),
+    });
+    const data = await res.json();
+    setMemoSaving(false);
+    if (data.success) {
+      cancelEditMemo();
+      load();
+    } else {
+      setMessage(data.message || "메모 수정 실패");
+    }
+  }
+
+  async function removeMemo(id: number) {
+    if (!confirm("이 메모를 삭제할까요?")) return;
+    setMemoSaving(true);
+    const res = await fetch(`/api/memos?id=${id}`, { method: "DELETE" });
+    const data = await res.json();
+    setMemoSaving(false);
+    if (data.success) {
+      if (editingMemoId === id) cancelEditMemo();
+      load();
+    } else {
+      setMessage(data.message || "메모 삭제 실패");
     }
   }
 
@@ -898,27 +956,85 @@ export function ScheduleBoard({
 
       {showMemo ? (
         <Panel title="메모">
-          <div className="mb-3 flex gap-2">
-            <TextInput
-              className="flex-1"
-              placeholder="새 메모"
+          <div className="mb-3 space-y-2">
+            <TextTextarea
+              className="min-h-[5.5rem] w-full"
+              placeholder="새 메모 (Enter로 줄바꿈)"
               value={memoContent}
               onChange={(e) => setMemoContent(e.target.value)}
+              rows={3}
             />
-            <Button type="button" variant="gold" onClick={createMemo}>
-              작성
-            </Button>
+            <div className="flex justify-end">
+              <Button type="button" variant="gold" onClick={createMemo} disabled={memoSaving}>
+                {memoSaving ? "저장 중…" : "작성"}
+              </Button>
+            </div>
           </div>
           <div className="space-y-2">
-            {memos.map((memo) => (
-              <div key={memo.id} className="rounded-btn border border-gold/40 bg-gold/10 p-3 text-sm">
-                <div className="mb-1 flex justify-between text-xs text-muted">
-                  <span>{memo.author}</span>
-                  {memo.isImportant ? <Badge tone="danger">중요</Badge> : null}
+            {memos.map((memo) => {
+              const editing = editingMemoId === memo.id;
+              return (
+                <div key={memo.id} className="rounded-btn border border-gold/40 bg-gold/10 p-3 text-sm">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <span className="flex items-center gap-2">
+                      <span>{memo.author}</span>
+                      {memo.isImportant ? <Badge tone="danger">중요</Badge> : null}
+                    </span>
+                    {!editing ? (
+                      <span className="flex gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="min-h-7 px-2 text-xs"
+                          onClick={() => startEditMemo(memo)}
+                          disabled={memoSaving}
+                        >
+                          수정
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          className="min-h-7 px-2 text-xs"
+                          onClick={() => void removeMemo(memo.id)}
+                          disabled={memoSaving}
+                        >
+                          삭제
+                        </Button>
+                      </span>
+                    ) : null}
+                  </div>
+                  {editing ? (
+                    <div className="space-y-2">
+                      <TextTextarea
+                        className="min-h-[5.5rem] w-full bg-card"
+                        value={editingMemoContent}
+                        onChange={(e) => setEditingMemoContent(e.target.value)}
+                        rows={4}
+                        autoFocus
+                      />
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={cancelEditMemo}
+                          disabled={memoSaving}
+                        >
+                          취소
+                        </Button>
+                        <Button type="button" size="sm" onClick={saveEditMemo} disabled={memoSaving}>
+                          {memoSaving ? "저장 중…" : "저장"}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words text-ink">{memo.content}</p>
+                  )}
                 </div>
-                <p>{memo.content}</p>
-              </div>
-            ))}
+              );
+            })}
             {!memos.length ? <p className="text-sm text-muted">등록된 메모가 없습니다.</p> : null}
           </div>
         </Panel>

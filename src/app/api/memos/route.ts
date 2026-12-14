@@ -2,6 +2,12 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ensureBranch, jsonError, jsonOk, parseBranchId, requireApiMemo } from "@/lib/api";
 
+function normalizeMemoContent(raw: unknown) {
+  return String(raw ?? "")
+    .replace(/\r\n/g, "\n")
+    .trim();
+}
+
 export async function GET(req: NextRequest) {
   try {
     const session = await requireApiMemo();
@@ -31,7 +37,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const branchId = Number(body.branchId);
     ensureBranch(session.user.branchIds, branchId);
-    const content = String(body.content ?? "").trim();
+    const content = normalizeMemoContent(body.content);
     if (!content) return jsonError("내용을 입력하세요.");
 
     const memo = await prisma.memo.create({
@@ -62,7 +68,7 @@ export async function PATCH(req: NextRequest) {
     const memo = await prisma.memo.update({
       where: { id },
       data: {
-        content: body.content !== undefined ? String(body.content).trim() : undefined,
+        content: body.content !== undefined ? normalizeMemoContent(body.content) : undefined,
         isImportant: body.isImportant !== undefined ? Boolean(body.isImportant) : undefined,
         isCompleted: body.isCompleted !== undefined ? Boolean(body.isCompleted) : undefined,
       },
